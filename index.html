@@ -170,6 +170,54 @@
   .card .btns{display:flex;flex-direction:column;gap:10px;margin-top:14px}
   .card .btns button{padding:12px;font-size:16px}
   .card .btns .main{background:#e0775a}
+
+  /* ふたりで たいせん */
+  .vsEntry{padding:14px;font-size:17px;background:#5a8fd8}
+  #vsSetup{flex:1;display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto;margin:0 -12px;padding:0 12px 8px}
+  #vsSetup .lbl{font-size:14px;font-weight:normal;color:var(--accent);margin:6px 0 0}
+  .vsWho{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .vsWho .who{background:var(--panel);border-radius:8px;padding:10px;display:flex;flex-direction:column;align-items:center;gap:6px;border-top:4px solid var(--c)}
+  .vsWho .who span{font-size:13px;color:var(--sub)}
+  .vsWho .who button{padding:8px 14px;font-size:13px}
+  .p1{--c:#ffb36b}.p2{--c:#7fd7ff}
+  .vsStages{display:grid;gap:8px}
+  .vsStages button{padding:0 0 10px;overflow:hidden;text-align:center;display:flex;flex-direction:column;align-items:center}
+  .vsStages button .view{display:block;width:100%;height:64px;object-fit:cover;object-position:60% 100%;image-rendering:pixelated}
+  .vsStages button .nm{font-size:16px;margin:8px 0 2px}
+  .vsStages button .ds{font-size:12px;color:var(--sub)}
+  .vsStages button.on,.seg button.on{outline:3px solid var(--accent);outline-offset:-3px;background:var(--btn-hi)}
+  .seg{display:grid;grid-template-columns:repeat(var(--n,2),1fr);gap:6px}
+  .seg button{padding:12px 4px;font-size:14px}
+  .vsGo{padding:16px;font-size:20px;background:#e0775a;margin-top:6px}
+
+  /* たいせん画面：上が2P（さかさま）・まんなかが盤面・下が1P */
+  #app.vsMode{max-width:none;padding:0}
+  #versus{flex:1;display:flex;flex-direction:column;min-height:0;touch-action:none}
+  .vsSide{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--panel);border-top:4px solid var(--c)}
+  .vsSide.p1{padding-bottom:max(8px,env(safe-area-inset-bottom))}
+  .vsSide.p2{transform:rotate(180deg);padding-bottom:max(8px,env(safe-area-inset-top))}
+  .vsInfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+  .vsInfo .row{display:flex;align-items:center;gap:8px}
+  .vsInfo canvas{border-radius:0;flex:none}
+  .vsInfo .n{font-size:38px;color:var(--c);line-height:1}
+  .vsInfo .n small{font-size:14px;color:var(--sub);margin-left:2px}
+  .vsInfo .op{font-size:13px;color:var(--sub)}
+  .vsInfo .t{flex:1;font-size:15px}
+  .vsInfo .t.hurry{color:#ff8a8a}
+  .vsInfo .msg{font-size:22px;min-height:1.3em;color:#ffe066;white-space:nowrap}
+  .vsInfo .msg.big{font-size:34px;line-height:1}
+  .vsInfo .pause{padding:6px 10px;font-size:13px}
+  .vsPad{position:relative;width:150px;height:150px;flex:none;border-radius:50%;background:#231c3a;box-shadow:inset 0 0 0 3px #16112a;touch-action:none}
+  .vsPad i{position:absolute;width:50px;height:50px;display:flex;align-items:center;justify-content:center;font-style:normal;
+    font-size:24px;border-radius:8px;background:var(--btn);box-shadow:0 3px 0 #16112a;pointer-events:none}
+  .vsPad i.on{background:var(--c);color:#2a1f45;transform:translateY(2px);box-shadow:0 1px 0 #16112a}
+  .vsPad .u{left:50px;top:2px}.vsPad .d{left:50px;bottom:2px}.vsPad .l{left:2px;top:50px}.vsPad .r{right:2px;top:50px}
+  #vsWrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative}
+  #vsBoard{border-radius:0}
+  #vsEnd{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:10px;
+    background:rgba(29,22,48,.92);padding:16px;border-radius:10px;width:min(78vw,260px);box-shadow:0 6px 0 #16112a}
+  #vsEnd button{padding:12px;font-size:16px}
+  #vsEnd .main{background:#e0775a}
 </style>
 </head>
 <body>
@@ -186,8 +234,9 @@
       <div class="pv" id="meBox"><canvas id="meCv" class="bob"></canvas><canvas id="meBuddy" class="bob late"></canvas></div>
       <div class="txt"><span>いまの おばけ</span><button id="customBtn">おばけを かえる</button></div>
     </div>
+    <button class="vsEntry" id="vsBtn">ふたりで たいせん</button>
     <div id="stageList"></div>
-    <p class="ver">ver. 2026-12-22 20:20</p>
+    <p class="ver">ver. 2027-01-01 06:03</p>
   </section>
 
   <section id="custom" class="hidden">
@@ -238,6 +287,44 @@
         <button id="undoBtn">1て<br>もどす</button>
         <button id="resetBtn">さいしょ<br>から</button>
       </div>
+    </div>
+  </section>
+
+  <section id="vsSetup" class="hidden">
+    <div class="top">
+      <button id="vsBack">◀ もどる</button>
+      <div class="ttl">ふたりで たいせん</div>
+    </div>
+    <div class="vsWho">
+      <div class="who p1"><canvas id="vsPv1" class="bob"></canvas><span>1P（したがわ）</span><button id="vsEdit">おばけを かえる</button></div>
+      <div class="who p2"><canvas id="vsPv2" class="bob late"></canvas><span>2P（うえがわ）</span><button id="vsRoll">おまかせ</button></div>
+    </div>
+    <h3 class="lbl">ステージ</h3>
+    <div class="vsStages" id="vsStages"></div>
+    <h3 class="lbl">おかしの でかた</h3>
+    <div class="seg" id="vsCandy"></div>
+    <h3 class="lbl">じかん</h3>
+    <div class="seg" id="vsTime" style="--n:3"></div>
+    <button class="vsGo" id="vsGo">はじめる！</button>
+  </section>
+
+  <section id="versus" class="hidden">
+    <div class="vsSide p2" data-p="1">
+      <div class="vsInfo">
+        <div class="row"><canvas class="face"></canvas><span class="n"></span><span class="op"></span></div>
+        <div class="row"><span class="t"></span><button class="pause">ていし</button></div>
+        <div class="msg"></div>
+      </div>
+      <div class="vsPad"><i class="u">▲</i><i class="l">◀</i><i class="r">▶</i><i class="d">▼</i></div>
+    </div>
+    <div id="vsWrap"><canvas id="vsBoard"></canvas><div id="vsEnd" class="hidden"></div></div>
+    <div class="vsSide p1" data-p="0">
+      <div class="vsInfo">
+        <div class="row"><canvas class="face"></canvas><span class="n"></span><span class="op"></span></div>
+        <div class="row"><span class="t"></span><button class="pause">ていし</button></div>
+        <div class="msg"></div>
+      </div>
+      <div class="vsPad"><i class="u">▲</i><i class="l">◀</i><i class="r">▶</i><i class="d">▼</i></div>
     </div>
   </section>
 </div>
@@ -977,8 +1064,10 @@ function toast(html){
 
 /* ---------- 画面切りかえ ---------- */
 function showScreen(id){
-  ['select', 'custom', 'shop', 'play'].forEach(k => $(k).classList.toggle('hidden', k !== id));
+  ['select', 'custom', 'shop', 'play', 'vsSetup', 'versus'].forEach(k => $(k).classList.toggle('hidden', k !== id));
   $('app').classList.toggle('playing', id === 'play');
+  $('app').classList.toggle('vsMode', id === 'versus');
+  if (id !== 'versus') vsStop();
   $('toast').classList.add('hidden'); hideOverlay();
 }
 function showSelect(){
@@ -1156,8 +1245,8 @@ function lerpPos(ax, ay, bx, by, t){
 }
 // 床・壁の絵。何種類かあるときは、マスの位置で決める（毎回おなじ絵になる）
 const tileCache = {};
-function tileImg(kind, x, y){
-  const bg = LEVELS[cur].bg, key = kind + bg;
+function tileImg(kind, x, y, bg = LEVELS[cur].bg){
+  const key = kind + bg;
   const names = tileCache[key] ||= spriteNames(kind.replace('_', '_' + bg + '_'));
   return IMG[names[((x*7 + y*13 + x*y*3) >>> 0) % names.length]];
 }
@@ -1279,6 +1368,390 @@ function draw(){
     if (scared){ ctx.strokeStyle = C.charm; ctx.lineWidth = px*2; ctx.beginPath(); ctx.arc(X+u/2, Y+u/2, u*0.46, 0, Math.PI*2); ctx.stroke(); }
   }
   if (scared && S.power <= 2 && !blinkTimer) blinkTimer = setTimeout(() => { blinkTimer = null; draw(); }, 200);
+}
+
+/* ---------- ふたりで たいせん ---------- */
+// スマホを上下からはさんで持ち、2人が同時に動かす（リアルタイム）。おかしを たくさん とった方の かち
+// マップ記号：A＝1P（した） B＝2P（うえ） .＝おかし（の出る場所） # かべ  O かぼちゃ（おせる）
+//   R おいかけおばけ（近い方を追う）  H/h いったりきたり よこ（右むき／左むき）  V/v たて（下むき／上むき）
+// マップは点対称（180度まわすと同じ）にして、上がわ・下がわのどちらでも公平にする
+const VS_STAGES = [
+  {name:'おかし ひろば', bg:'まち', text:'てきは いないよ。はやいもの がち！', map:[
+    '#########',
+    '#.. . ..#',
+    '#.#.B.#.#',
+    '#   .   #',
+    '#.#. .#.#',
+    '#   .   #',
+    '#.#.A.#.#',
+    '#.. . ..#',
+    '#########']},
+  {name:'かぼちゃ ころころ', bg:'はたけ', text:'かぼちゃを おして あいての みちを ふさごう', map:[
+    '#########',
+    '#. . . .#',
+    '# O#B#O #',
+    '#.H. . .#',
+    '#. .#. .#',
+    '#. . .h.#',
+    '# O#A#O #',
+    '#. . . .#',
+    '#########']},
+  {name:'おばけが くるよ', bg:'おはか', text:'てきに ぶつかると おかしを おとすよ', map:[
+    '#########',
+    '#.  .  .#',
+    '#.##B##.#',
+    '#.R . . #',
+    '#.#. .#.#',
+    '# . . R.#',
+    '#.##A##.#',
+    '#.  .  .#',
+    '#########']},
+];
+// ゲームバランスの つまみ（ためしながら ここを かえる）
+const VS = {
+  stepMs:170,      // プレイヤーが1マス すすむ時間
+  chaserMs:430,    // おいかけおばけが1マス すすむ時間
+  bouncerMs:330,   // いったりきたりが1マス すすむ時間
+  enemyWait:1000,  // スタートしてから てきが うごきだすまで
+  drop:3,          // てきに ぶつかったとき おとす数
+  safeMs:2000,     // ぶつかったあと むてきの時間
+  spawnMs:2500,    // 「だんだん ふえる」：おかしが ふえる間隔（点対称の2か所に、2こずつ）
+  startRatio:0.4,  // 「だんだん ふえる」：さいしょに 出ている わりあい
+};
+const VS_COLOR = ['#ffb36b', '#7fd7ff'];
+const VS_STORE = 'halloween-proto-vs', LOOK2_STORE = 'halloween-proto-look2';
+let vsCfg = {stage:0, candy:'all', time:60};
+try { Object.assign(vsCfg, JSON.parse(localStorage.getItem(VS_STORE)) || {}); } catch (e) {}
+if (!VS_STAGES[vsCfg.stage]) vsCfg.stage = 0;
+let look2 = null;
+try { look2 = JSON.parse(localStorage.getItem(LOOK2_STORE)); } catch (e) {}
+let V = null, vsRaf = 0, vsCell = 32;
+const vsCv = $('vsBoard'), vsCtx = vsCv.getContext('2d');
+
+// 2Pの見た目：1Pと体か目がちがうものを、持っているパーツからえらぶ
+function rollLook2(){
+  for (let n = 0; n < 20; n++){
+    look2 = randomLook();
+    if (look2.body !== look.body || look2.eye !== look.eye) break;
+  }
+  localStorage.setItem(LOOK2_STORE, JSON.stringify(look2));
+}
+function validLook2(){
+  if (!look2 || PARTS.some(p => look2[p.key] && !has(look2[p.key])) || !look2.body) rollLook2();
+}
+
+/* --- せってい画面 --- */
+function showVsSetup(){
+  validLook2();
+  showScreen('vsSetup');
+  paint($('vsPv1'), makePlayer(look), 64);
+  paint($('vsPv2'), makePlayer(look2), 64);
+  const st = $('vsStages'); st.innerHTML = '';
+  VS_STAGES.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.className = i === vsCfg.stage ? 'on' : '';
+    b.innerHTML = `${sceneImg(s.bg)}<span class="nm">${s.name}</span><span class="ds">${s.text}</span>`;
+    b.onclick = () => { vsCfg.stage = i; vsSaveCfg(); showVsSetup(); };
+    st.appendChild(b);
+  });
+  const seg = (id, key, list) => {
+    const box = $(id); box.innerHTML = '';
+    list.forEach(([v, label]) => {
+      const b = document.createElement('button');
+      b.className = vsCfg[key] === v ? 'on' : ''; b.textContent = label;
+      b.onclick = () => { vsCfg[key] = v; vsSaveCfg(); showVsSetup(); };
+      box.appendChild(b);
+    });
+  };
+  seg('vsCandy', 'candy', [['all', 'さいしょから ぜんぶ'], ['grow', 'だんだん ふえる']]);
+  seg('vsTime', 'time', [[45, '45びょう'], [60, '60びょう'], [90, '90びょう']]);
+}
+const vsSaveCfg = () => localStorage.setItem(VS_STORE, JSON.stringify(vsCfg));
+$('vsBtn').onclick = showVsSetup;
+$('vsBack').onclick = showSelect;
+$('vsRoll').onclick = () => { rollLook2(); showVsSetup(); };
+$('vsEdit').onclick = showCustom;
+$('vsGo').onclick = () => vsStart();
+
+/* --- ルール --- */
+const vsMirror = i => V.w*V.h - 1 - i;
+const vsIdx = (x, y) => y*V.w + x;
+const vsWall = (x, y) => x < 0 || y < 0 || x >= V.w || y >= V.h || V.tiles[vsIdx(x, y)] === 'wall';
+const vsBlockAt = (x, y) => V.blocks.find(b => b.x === x && b.y === y);
+const vsPlayerAt = (x, y) => V.players.find(p => p.x === x && p.y === y);
+const vsEnemyAt = (x, y) => V.enemies.find(e => e.x === x && e.y === y);
+const ent = (x, y, more) => ({x, y, fx:x, fy:y, t0:0, ...more});
+function vsMoveTo(o, x, y, now){ o.fx = o.x; o.fy = o.y; o.x = x; o.y = y; o.t0 = now; }
+
+function vsStart(now = performance.now()){
+  validLook2();
+  const def = VS_STAGES[vsCfg.stage], rows = def.map;
+  V = {stage:vsCfg.stage, mode:vsCfg.candy, w:rows[0].length, h:rows.length, tiles:[], spots:[],
+    players:[], enemies:[], blocks:[], candy:new Map(), fx:[], phase:'count', startAt:now + 3000, hud:[{}, {}], pausedAt:0};
+  rows.forEach((row, y) => [...row].forEach((ch, x) => {
+    const i = y*V.w + x;
+    V.tiles[i] = ch === '#' ? 'wall' : 'floor';
+    if (ch === '.') V.spots.push(i);
+    else if (ch === 'A') V.players[0] = ent(x, y, {no:0});
+    else if (ch === 'B') V.players[1] = ent(x, y, {no:1});
+    else if (ch === 'O') V.blocks.push(ent(x, y));
+    else if (ch === 'R') V.enemies.push(ent(x, y, {type:'chaser', dx:0, dy:0}));
+    else if ('HhVv'.includes(ch)) V.enemies.push(ent(x, y, {type:'bouncer', dx:{H:1, h:-1}[ch] || 0, dy:{V:1, v:-1}[ch] || 0}));
+  }));
+  V.players.forEach((p, k) => Object.assign(p, {score:0, safe:0, hold:null, img:makePlayer(k ? look2 : look)}));
+  V.enemies.forEach(e => { e.look = pick(ENEMY_KINDS); e.t0 = V.startAt + VS.enemyWait; });
+  V.endAt = V.startAt + vsCfg.time*1000;
+  V.max = V.spots.length;
+  if (V.mode === 'all') V.spots.forEach(i => vsAddCandy(i, now));
+  else {
+    // 点対称のペアで、さいしょの分をえらぶ
+    const pairs = V.spots.filter(i => i <= vsMirror(i)).sort(() => Math.random() - 0.5);
+    pairs.slice(0, Math.ceil(pairs.length * VS.startRatio)).forEach(i => { vsAddCandy(i, now); vsAddCandy(vsMirror(i), now); });
+    V.nextSpawn = V.startAt + VS.spawnMs;
+  }
+  showScreen('versus');
+  $('vsEnd').classList.add('hidden');
+  document.querySelectorAll('.vsSide .face').forEach(c => paint(c, V.players[+c.closest('.vsSide').dataset.p].img, 32));
+  vsFit();
+  cancelAnimationFrame(vsRaf);
+  vsLoop();
+}
+function vsAddCandy(i, now){ V.candy.set(i, {name:pick(spriteNames('おかし_')), t0:now}); }
+function vsStop(){ cancelAnimationFrame(vsRaf); vsRaf = 0; if (V) V.players.forEach(p => p.hold = null); }
+
+function vsStepPlayer(p, dir, now){
+  const [dx, dy] = DIRS[dir], nx = p.x + dx, ny = p.y + dy;
+  if (vsWall(nx, ny) || vsPlayerAt(nx, ny)) return;
+  const b = vsBlockAt(nx, ny);
+  if (b){
+    const bx = nx + dx, by = ny + dy;
+    if (vsWall(bx, by) || vsBlockAt(bx, by) || vsPlayerAt(bx, by) || vsEnemyAt(bx, by) || V.candy.has(vsIdx(bx, by))) return;
+    vsMoveTo(b, bx, by, now);
+  }
+  // おしっぱなしなら、とぎれずに つぎの1マスへ
+  vsMoveTo(p, nx, ny, now - p.t0 < VS.stepMs * 1.5 ? p.t0 + VS.stepMs : now);
+  const i = vsIdx(nx, ny);
+  if (V.candy.has(i)){
+    V.candy.delete(i); p.score++;
+    V.fx.push({x:nx, y:ny, text:'+1', color:VS_COLOR[p.no], t0:now});
+  }
+}
+// てきは ms ごとに1マス（動けなくても、つぎは ms 後）
+function vsStepEnemy(e, now){
+  e.fx = e.x; e.fy = e.y; e.t0 = now;
+  e.ms = e.type === 'chaser' ? VS.chaserMs : VS.bouncerMs;
+  const go = (mx, my) => {
+    if ((!mx && !my) || vsWall(e.x + mx, e.y + my) || vsBlockAt(e.x + mx, e.y + my)) return false;
+    e.x += mx; e.y += my; e.dx = mx; e.dy = my; return true;
+  };
+  if (e.type === 'chaser'){
+    // むてきでない方の、近いプレイヤーを追う
+    const dist = p => Math.abs(p.x - e.x) + Math.abs(p.y - e.y) + (now < p.safe ? 100 : 0);
+    const tg = V.players.slice().sort((a, b) => dist(a) - dist(b))[0];
+    const ddx = tg.x - e.x, ddy = tg.y - e.y, hx = Math.sign(ddx), vy = Math.sign(ddy);
+    const order = Math.abs(ddx) >= Math.abs(ddy) ? [[hx, 0], [0, vy]] : [[0, vy], [hx, 0]];
+    order.some(([mx, my]) => go(mx, my));
+  } else if (!go(e.dx, e.dy) && !go(-e.dx, -e.dy)){ e.dx = -e.dx; e.dy = -e.dy; }
+}
+// てきに ぶつかったら、おかしを まわりに おとして、しばらく むてき
+function vsHit(p, now){
+  const n = Math.min(VS.drop, p.score);
+  p.score -= n; p.safe = now + VS.safeMs;
+  V.fx.push({x:p.x, y:p.y, text:n ? `-${n}` : 'いたっ', color:'#ff8a8a', t0:now});
+  const seen = new Set([vsIdx(p.x, p.y)]), queue = [[p.x, p.y]];
+  let left = n;
+  while (queue.length && left > 0){
+    const [x, y] = queue.shift();
+    for (const [dx, dy] of Object.values(DIRS)){
+      const nx = x + dx, ny = y + dy, i = vsIdx(nx, ny);
+      if (seen.has(i) || vsWall(nx, ny) || vsBlockAt(nx, ny)) continue;
+      seen.add(i); queue.push([nx, ny]);
+      if (left > 0 && !V.candy.has(i) && !vsPlayerAt(nx, ny)){ vsAddCandy(i, now); left--; }
+    }
+  }
+}
+function vsSpawn(now){
+  if (V.candy.size >= V.max) return;
+  const empty = i => !V.candy.has(i) && !vsPlayerAt(i % V.w, Math.floor(i / V.w)) && !vsBlockAt(i % V.w, Math.floor(i / V.w));
+  const list = V.spots.filter(i => i <= vsMirror(i) && empty(i) && empty(vsMirror(i)));
+  if (!list.length) return;
+  const i = pick(list);
+  vsAddCandy(i, now); vsAddCandy(vsMirror(i), now);
+}
+function vsTick(now){
+  if (V.phase === 'count' && now >= V.startAt) V.phase = 'play';
+  if (V.phase !== 'play') return;
+  V.players.forEach(p => { if (p.hold && now - p.t0 >= VS.stepMs) vsStepPlayer(p, p.hold, now); });
+  V.enemies.forEach(e => { if (now - e.t0 >= (e.ms || 0) && now >= V.startAt + VS.enemyWait) vsStepEnemy(e, now); });
+  V.players.forEach(p => { if (now >= p.safe && vsEnemyAt(p.x, p.y)) vsHit(p, now); });
+  if (V.mode === 'grow' && now >= V.nextSpawn){ vsSpawn(now); V.nextSpawn += VS.spawnMs; }
+  if (now >= V.endAt || (V.mode === 'all' && V.candy.size === 0)) vsFinish();
+}
+function vsFinish(){
+  V.phase = 'end';
+  V.players.forEach(p => p.hold = null);
+  const [a, b] = V.players.map(p => p.score);
+  const end = $('vsEnd');
+  end.innerHTML = `<button class="main" id="vsAgain">もういちど</button><button id="vsToSetup">ステージを かえる</button><button id="vsQuit">おわる</button>`;
+  end.classList.remove('hidden');
+  $('vsAgain').onclick = () => vsStart();
+  $('vsToSetup').onclick = showVsSetup;
+  $('vsQuit').onclick = showSelect;
+  V.result = a === b ? ['ひきわけ', 'ひきわけ'] : a > b ? ['かち！', 'まけ…'] : ['まけ…', 'かち！'];
+}
+function vsPause(){
+  if (!V || V.phase === 'end') return;
+  if (V.phase === 'pause') return vsResume();
+  V.prevPhase = V.phase; V.phase = 'pause'; V.pausedAt = performance.now();
+  V.players.forEach(p => p.hold = null);
+  const end = $('vsEnd');
+  end.innerHTML = `<button class="main" id="vsGoOn">つづける</button><button id="vsAgain">さいしょから</button><button id="vsQuit">おわる</button>`;
+  end.classList.remove('hidden');
+  $('vsGoOn').onclick = vsResume;
+  $('vsAgain').onclick = () => vsStart();
+  $('vsQuit').onclick = showSelect;
+}
+// とめていた時間のぶん、時計を ずらす
+function vsResume(){
+  const dt = performance.now() - V.pausedAt;
+  ['startAt', 'endAt', 'nextSpawn'].forEach(k => { if (V[k]) V[k] += dt; });
+  [...V.players, ...V.enemies, ...V.blocks].forEach(o => { o.t0 += dt; });
+  V.players.forEach(p => { if (p.safe) p.safe += dt; });
+  V.candy.forEach(c => c.t0 += dt); V.fx.forEach(f => f.t0 += dt);
+  V.phase = V.prevPhase;
+  $('vsEnd').classList.add('hidden');
+}
+
+/* --- 操作：パッドは、指をのせた場所の向きに すすむ（はなすと とまる。指をすべらせて 向きをかえられる） --- */
+const VS_FLIP = {up:'down', down:'up', left:'right', right:'left'};
+document.querySelectorAll('.vsPad').forEach(pad => {
+  const no = +pad.closest('.vsSide').dataset.p;
+  const set = dir => {
+    if (V && (V.phase === 'play' || V.phase === 'count')) V.players[no].hold = dir;
+    // 2Pのパッドは さかさまなので、画面の下むき＝2Pから見た ▲
+    const shown = dir && no ? VS_FLIP[dir] : dir;
+    pad.querySelectorAll('i').forEach(el => el.classList.toggle('on', el.className.split(' ')[0] === {up:'u', down:'d', left:'l', right:'r'}[shown]));
+  };
+  const read = e => {
+    const r = pad.getBoundingClientRect(), dx = e.clientX - (r.left + r.width/2), dy = e.clientY - (r.top + r.height/2);
+    if (Math.hypot(dx, dy) < 14) return set(null);
+    set(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
+  };
+  let id = null;
+  pad.addEventListener('pointerdown', e => { e.preventDefault(); id = e.pointerId; try { pad.setPointerCapture(id); } catch (err) {} read(e); });
+  pad.addEventListener('pointermove', e => { if (e.pointerId === id) read(e); });
+  const off = e => { if (e.pointerId === id){ id = null; set(null); } };
+  pad.addEventListener('pointerup', off); pad.addEventListener('pointercancel', off);
+});
+document.querySelectorAll('.vsSide .pause').forEach(b => b.onclick = vsPause);
+// PCで ためすとき：1P＝矢印キー／2P＝WASD（どちらも画面の向きのまま）
+const VS_KEYS = {ArrowUp:[0, 'up'], ArrowDown:[0, 'down'], ArrowLeft:[0, 'left'], ArrowRight:[0, 'right'],
+  w:[1, 'up'], s:[1, 'down'], a:[1, 'left'], d:[1, 'right']};
+addEventListener('keydown', e => {
+  const k = VS_KEYS[e.key];
+  if (!k || !V || $('versus').classList.contains('hidden')) return;
+  e.preventDefault();
+  if (V.phase === 'play' || V.phase === 'count') V.players[k[0]].hold = k[1];
+});
+addEventListener('keyup', e => {
+  const k = VS_KEYS[e.key];
+  if (k && V && V.players[k[0]].hold === k[1]) V.players[k[0]].hold = null;
+});
+
+/* --- 描画 --- */
+function vsFit(){
+  const wrap = $('vsWrap'), aw = wrap.clientWidth, ah = wrap.clientHeight;
+  dpr = window.devicePixelRatio || 1;
+  const k = Math.min(aw / V.w, ah / V.h) * dpr / SIZE;
+  // 1ドットが実機の整数ピクセルになる大きさ。入らないほど小さい画面だけ、半端な大きさにする
+  vsCell = (k >= 1 ? Math.floor(k + 1e-6) : k) * SIZE / dpr;
+  vsCv.style.width = V.w*vsCell + 'px'; vsCv.style.height = V.h*vsCell + 'px';
+  vsCv.width = Math.round(V.w*vsCell*dpr); vsCv.height = Math.round(V.h*vsCell*dpr);
+}
+addEventListener('resize', () => { if (V && !$('versus').classList.contains('hidden')) vsFit(); });
+function vsLoop(){
+  const now = performance.now();
+  vsTick(now);
+  vsDraw(now);
+  vsHud(now);
+  if (V.phase !== 'end' || now - V.endShown < 1000) vsRaf = requestAnimationFrame(vsLoop);
+  if (V.phase === 'end' && !V.endShown) V.endShown = now;
+}
+function vsHud(now){
+  const t = V.phase === 'pause' ? V.pausedAt : now;
+  const sec = Math.max(0, Math.min(vsCfg.time, Math.ceil((V.endAt - t) / 1000)));
+  document.querySelectorAll('.vsSide').forEach(side => {
+    const no = +side.dataset.p, p = V.players[no], o = V.players[1 - no];
+    let msg = '';
+    if (V.phase === 'count') msg = String(Math.ceil((V.startAt - t) / 1000));
+    else if (V.phase === 'end') msg = V.result[no];
+    else if (V.phase === 'pause') msg = 'ていし ちゅう';
+    else if (t - V.startAt < 800) msg = 'スタート！';
+    else if (t < p.safe) msg = 'ぶつかった！';
+    const h = {n:p.score, op:o.score, sec, msg};
+    const last = V.hud[no];
+    if (last.n !== h.n) side.querySelector('.n').innerHTML = `${h.n}<small>こ</small>`;
+    if (last.op !== h.op) side.querySelector('.op').textContent = `あいて ${h.op}こ`;
+    if (last.sec !== h.sec){ const el = side.querySelector('.t'); el.textContent = `のこり ${h.sec}びょう`; el.classList.toggle('hurry', h.sec <= 10); }
+    if (last.msg !== h.msg){ const el = side.querySelector('.msg'); el.textContent = h.msg; el.classList.toggle('big', V.phase === 'count' || V.phase === 'end'); }
+    V.hud[no] = h;
+  });
+}
+function vsDraw(now){
+  const g = vsCtx, u = vsCell, d = u / SIZE, bg = VS_STAGES[V.stage].bg;
+  const t = V.phase === 'pause' ? V.pausedAt : now;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.imageSmoothingEnabled = false;
+  const box = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  const pos = (o, ms) => {
+    const k = Math.min(1, Math.max(0, (t - o.t0) / ms));
+    return [(o.fx + (o.x - o.fx)*k) * u, (o.fy + (o.y - o.fy)*k) * u];
+  };
+  for (let y = 0; y < V.h; y++) for (let x = 0; x < V.w; x++){
+    const X = x*u, Y = y*u;
+    if (vsWall(x, y)){
+      const face = y + 1 < V.h && !vsWall(x, y + 1);
+      g.drawImage(tileImg(face ? '壁_前_' : '壁_上_', x, y, bg), X, Y, u, u);
+      continue;
+    }
+    g.drawImage(tileImg('床_', x, y, bg), X, Y, u, u);
+    if (vsWall(x, y - 1)) box(X, Y, u, d*2, 'rgba(0,0,0,0.28)');
+  }
+  // おかし（出てきたときは ぽんっと大きくなる）
+  V.candy.forEach((c, i) => {
+    const k = Math.min(1, Math.max(0, (t - c.t0) / 200)), s = 14*d*k;
+    const cx = (i % V.w)*u + 16*d, cy = Math.floor(i / V.w)*u + 16*d;
+    if (s > 0) g.drawImage(IMG[c.name], cx - s/2, cy - s/2, s, s);
+  });
+  V.blocks.forEach(b => {
+    const [X, Y] = pos(b, VS.stepMs), px = 2*d;
+    g.fillStyle = C.pumpkin; g.beginPath(); g.roundRect(X+px*2, Y+px*4, u-px*4, u-px*6, px*4); g.fill();
+    box(X+u/2-px, Y+px*2, px*2, px*3, C.stem);
+  });
+  V.enemies.forEach(e => {
+    const [X, Y] = pos(e, e.ms || VS.chaserMs);
+    g.drawImage(IMG[`敵_${e.look}_${ENEMY_COLOR[e.type]}`], X, Y, u, u);
+  });
+  // プレイヤー：足もとに 1P・2P の色の わっか。ぶつかったあとは ちかちか
+  V.players.forEach(p => {
+    const [X, Y] = pos(p, VS.stepMs);
+    g.fillStyle = VS_COLOR[p.no]; g.globalAlpha = 0.85;
+    g.beginPath(); g.ellipse(X + u/2, Y + 29*d, 11*d, 3*d, 0, 0, Math.PI*2); g.fill();
+    g.globalAlpha = t < p.safe && Math.floor(t / 120) % 2 ? 0.3 : 1;
+    g.drawImage(p.img, X, Y, u, u);
+    g.globalAlpha = 1;
+  });
+  // +1 や -3 の 文字（とった人の色）
+  V.fx = V.fx.filter(f => t - f.t0 < 700);
+  V.fx.forEach(f => {
+    const k = (t - f.t0) / 700;
+    g.globalAlpha = 1 - k;
+    g.font = `bold ${Math.round(12*d)}px monospace`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineWidth = 3*d; g.strokeStyle = '#16112a'; g.fillStyle = f.color;
+    const X = f.x*u + u/2, Y = f.y*u + u*0.2 - k*u*0.5;
+    g.strokeText(f.text, X, Y); g.fillText(f.text, X, Y);
+    g.globalAlpha = 1;
+  });
 }
 
 loadSprites().then(showSelect);
