@@ -236,7 +236,7 @@
     </div>
     <button class="vsEntry" id="vsBtn">ふたりで たいせん</button>
     <div id="stageList"></div>
-    <p class="ver">ver. 2027-01-01 06:03</p>
+    <p class="ver">ver. 2027-01-01 15:34</p>
   </section>
 
   <section id="custom" class="hidden">
@@ -1657,6 +1657,17 @@ addEventListener('keyup', e => {
   const k = VS_KEYS[e.key];
   if (k && V && V.players[k[0]].hold === k[1]) V.players[k[0]].hold = null;
 });
+// たいせん中は、ダブルタップ・ピンチで画面が拡大されないようにする（iPhoneのSafariは user-scalable=no を無視するため）
+//   指を置いたとき：ボタン以外は、ブラウザの動き（拡大・スクロール）を止める
+//   すばやく2回タップしたとき：2回目の「拡大」を止める（ボタンの2回目の押しは無視される）
+(() => {
+  const on = () => !$('versus').classList.contains('hidden');
+  let last = 0;
+  addEventListener('touchstart', e => { if (on() && !e.target.closest('button')) e.preventDefault(); }, {passive:false});
+  addEventListener('touchend', e => { if (on() && e.timeStamp - last < 350) e.preventDefault(); last = e.timeStamp; }, {passive:false});
+  addEventListener('dblclick', e => { if (on()) e.preventDefault(); }, {passive:false});
+  ['gesturestart', 'gesturechange'].forEach(t => addEventListener(t, e => { if (on()) e.preventDefault(); }, {passive:false}));
+})();
 
 /* --- 描画 --- */
 function vsFit(){
