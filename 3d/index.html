@@ -2,382 +2,1503 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>ふたりで たいせん｜3D試作（カメラくらべ）</title>
-<script src="common/vs_logic.js"></script>
-<script src="common/models.js"></script>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>ハロウィンゲーム（3D版）</title>
+<style>
+  :root{
+    --bg:#1f1830; --panel:#2d2546; --ink:#fff6ea; --sub:#bdb2d8;
+    --accent:#ffb36b; --pink:#ff9ad5; --btn:#43386a; --btn-hi:#5a4c8c;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font-family:"DotGothic16","Hiragino Maru Gothic ProN","Hiragino Sans",monospace;
+    -webkit-user-select:none;user-select:none;overscroll-behavior:none;touch-action:manipulation}
+  #app{max-width:520px;margin:0 auto;height:100%;display:flex;flex-direction:column;
+    padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
+  .hidden{display:none!important}
+  button{font:inherit;color:var(--ink);background:var(--btn);border:0;border-radius:6px;
+    box-shadow:0 4px 0 #16112a;cursor:pointer;touch-action:manipulation}
+  button:active{transform:translateY(3px);box-shadow:0 1px 0 #16112a;background:var(--btn-hi)}
+
+  /* ステージ選択 */
+  #select{flex:1;display:flex;flex-direction:column;gap:14px;min-height:0;overflow-y:auto;margin:0 -12px;padding:0 12px 6px}
+  h1{font-size:26px;margin:18px 0 0;text-align:center;letter-spacing:.08em;color:var(--accent)}
+  .lead{text-align:center;color:var(--sub);font-size:13px;margin:0}
+  #stageList{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:8px}
+  #stageList button{padding:14px 10px;text-align:left;display:flex;flex-direction:column;gap:6px;min-height:84px}
+  #stageList .no{font-size:12px;color:var(--sub)}
+  #stageList .nm{font-size:16px}
+  #stageList .pl{font-size:11px;color:var(--accent);margin-left:6px}
+  #stageList .st{font-size:14px;color:#ffe066;letter-spacing:.1em}
+  .ver{text-align:center;color:#6f6590;font-size:11px;margin:auto 0 0}
+
+  /* プレイ画面 */
+  #play{flex:1;display:flex;flex-direction:column;gap:8px;min-height:0}
+  .top{display:flex;align-items:center;gap:8px}
+  .top button{padding:8px 10px;font-size:14px}
+  #stageTitle{flex:1;font-size:16px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .info{display:flex;justify-content:space-between;gap:6px;font-size:14px;background:var(--panel);
+    padding:6px 10px;border-radius:6px}
+  .info b{color:var(--accent);font-weight:normal}
+  #powerInfo{color:#a8c0ff}
+  /* 左右の余白をはみ出させて、スマホでも1ドットを実機4ピクセルで出せる幅を確保する */
+  #boardWrap{flex:1;min-height:0;display:flex;align-items:flex-end;justify-content:center;position:relative;margin:0 -9px;border-radius:6px;overflow:hidden}
+  canvas{display:block}
+  /* 景色：盤面の上に見える。盤面は下に寄せて、空いたところに景色が出る */
+  #bgcv{position:absolute;left:0;top:0;border-radius:0}
+  #board{position:relative;border-radius:0}
+  #tip{font-size:13px;color:var(--sub);background:var(--panel);border-radius:6px;padding:7px 10px;line-height:1.5;min-height:2.6em}
+  .controls{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;padding-top:4px}
+  .pad{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(3,58px);gap:6px}
+  .pad button{font-size:24px}
+  .pad .u{grid-column:2;grid-row:1}.pad .l{grid-column:1;grid-row:2}
+  .pad .r{grid-column:3;grid-row:2}.pad .d{grid-column:2;grid-row:3}
+  .side{display:flex;flex-direction:column;gap:10px}
+  .side button{padding:12px 6px;font-size:14px}
+
+  /* タブレット・PC（条件は JS の WIDE と同じ）：盤面をできるだけ大きくし、景色は画面全体のうしろにしいて、空いたところに見せる */
+  @media (min-width:700px) and (min-height:560px){
+    #app.playing{max-width:none}
+    #play{position:relative;z-index:0;display:grid;gap:10px 14px;
+      grid-template:"top top" auto "info info" auto "board board" minmax(0,1fr) "tip ctrl" auto / minmax(0,1fr) auto}
+    #play .top{grid-area:top}
+    #play .info{grid-area:info;font-size:16px}
+    #boardWrap{grid-area:board;margin:0;align-items:center;position:static;overflow:visible}
+    #bgcv{position:fixed;z-index:-1}
+    #board{box-shadow:0 0 0 4px #16112a}
+    #tip{grid-area:tip;align-self:end;font-size:15px}
+    #play .controls{grid-area:ctrl;grid-template-columns:auto auto;gap:16px;padding:0 0 4px}
+    #play .controls>div:first-child{display:none}
+    #stageTitle{background:var(--panel);border-radius:6px;padding:7px 10px}
+    .side button{padding:14px 12px}
+  }
+  /* 横長のときは、操作を右にまとめて、盤面に高さをぜんぶ使う */
+  @media (min-width:700px) and (min-height:560px) and (orientation:landscape){
+    #play{grid-template:"board top" auto "board info" auto "board tip" auto "board ." minmax(0,1fr) "board ctrl" auto / minmax(0,1fr) 224px}
+    #app.playing{padding-top:max(6px,env(safe-area-inset-top));padding-bottom:max(6px,env(safe-area-inset-bottom))}
+    #play .top{flex-direction:column;align-items:stretch}
+    #play .top button{align-self:flex-start}
+    #stageTitle{flex:none;white-space:normal}
+    #play .info{flex-wrap:wrap}
+    #tip{align-self:start}
+    #play .controls{grid-template-columns:auto;justify-content:center}
+    .side{order:-1;flex-direction:row}
+    .side button{flex:1}
+  }
+
+  /* おばけコイン・ショップ */
+  .coin{image-rendering:pixelated;display:inline-block;vertical-align:middle;flex:none}
+  .wallet{display:flex;align-items:center;gap:8px;background:var(--panel);border-radius:8px;padding:10px 14px}
+  .wallet .cnt{flex:1;font-size:22px;white-space:nowrap}
+  .wallet .cnt small{font-size:12px;color:var(--sub);margin-left:6px}
+  .wallet button{padding:12px 16px;font-size:16px;background:#c98a1e}
+  #shop{flex:1;display:flex;flex-direction:column;gap:10px;min-height:0}
+  #shop .have{display:flex;align-items:center;gap:6px;min-width:76px;justify-content:flex-end;font-size:18px}
+  #shop .tabs{grid-template-columns:repeat(2,1fr)}
+  #shop .tabs button{font-size:15px}
+  #shopList{flex:1;min-height:0;overflow-y:auto;padding:2px 2px 10px}
+  #shopList h3{font-size:14px;font-weight:normal;color:var(--accent);margin:12px 0 8px}
+  #shopList h3:first-child{margin-top:2px}
+  .goods{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 8px}
+  .goods button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 0}
+  .price{display:flex;align-items:center;justify-content:center;gap:4px;font-size:14px;min-height:18px}
+  .price.short{color:var(--sub)}
+  button.sold{background:var(--panel);box-shadow:none;transform:none;cursor:default}
+  button.sold .price{font-size:11px;color:#7dffb0}
+  #shopList .set{display:block;width:100%;padding:0 0 12px;overflow:hidden;text-align:center;margin-bottom:12px}
+  .set .view{display:block;width:100%;height:130px;object-fit:cover;object-position:60% 100%;image-rendering:pixelated}
+  .set .nm{display:block;font-size:18px;margin:10px 0 4px}
+  .set .ds{display:block;font-size:12px;color:var(--sub);margin-bottom:8px}
+  #shopList .set .price{font-size:16px}
+  .note{font-size:13px;color:var(--sub);text-align:center;line-height:1.6;margin:8px 0}
+  .opts .note{grid-column:1/-1}
+  .buyPic{display:flex;justify-content:center;margin:10px 0}
+  .buyPic .view{width:100%;height:110px;object-fit:cover;object-position:60% 100%;image-rendering:pixelated;border-radius:4px}
+  .picks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+  .picks button{display:flex;justify-content:center;padding:10px 0}
+  .picks button.on{background:var(--btn-hi);outline:3px solid var(--accent);outline-offset:-3px}
+  /* クリアでもらうコイン：上からじゃらっと落ちてくる */
+  .gain{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;font-size:20px;color:#ffe066;margin:46px 0 4px}
+  .gain .fall{position:absolute;left:50%;top:0;opacity:0;animation:fall .6s cubic-bezier(.4,0,.8,.6) both}
+  @keyframes fall{0%{opacity:0;transform:translate(var(--x),-70px)}20%{opacity:1}75%{opacity:1;transform:translate(var(--x),0)}
+    88%{opacity:1;transform:translate(var(--x),-10px)}100%{opacity:0;transform:translate(var(--x),0)}}
+  #toast{position:fixed;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 84px);transform:translateX(-50%);z-index:6;pointer-events:none;
+    display:flex;align-items:center;gap:10px;background:#fff6ea;color:#2a1f45;border-radius:8px;padding:10px 16px;font-size:14px;line-height:1.5;
+    white-space:nowrap;box-shadow:0 4px 0 #16112a}
+  #toast img{image-rendering:pixelated;width:28px;height:28px}
+
+  /* いまのおばけ（ステージ選択の上） */
+  .me{display:flex;align-items:center;gap:14px;background:var(--panel);border-radius:8px;padding:12px 14px}
+  .me .pv{cursor:pointer;flex:none}
+  .me .txt{flex:1;display:flex;flex-direction:column;gap:8px}
+  .me .txt span{font-size:13px;color:var(--sub)}
+  .me .txt button{padding:12px;font-size:16px;background:#e0775a}
+  .pv{display:flex;align-items:flex-start;gap:4px}
+  .pv canvas{border-radius:0}
+  /* ふわふわ（1ドットぶん上下する） */
+  .bob{animation:bob 1.2s steps(1) infinite}
+  .bob.late{animation-delay:-.6s}
+  @keyframes bob{0%{transform:none}50%{transform:translateY(calc(var(--dot,2px) * -1))}}
+
+  /* おばけを つくる画面 */
+  #custom{flex:1;display:flex;flex-direction:column;gap:10px;min-height:0}
+  .ttl{flex:1;text-align:center;font-size:18px;color:var(--accent)}
+  .pvBox{background:var(--panel);border-radius:8px;display:flex;align-items:center;justify-content:center;padding:16px 0 12px}
+  .tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+  .tabs button{padding:10px 0;font-size:12px;white-space:nowrap}
+  .tabs button.on{background:var(--accent);color:#2a1f45}
+  .opts{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;align-content:start;padding:4px 2px 8px}
+  .opts button{display:flex;align-items:center;justify-content:center;padding:8px 0;min-height:84px;position:relative}
+  .opts button.on{background:var(--btn-hi);outline:3px solid var(--accent);outline-offset:-3px}
+  .opts .tag{position:absolute;left:6px;top:4px;font-size:11px;color:var(--sub)}
+  .cBtns{display:grid;grid-template-columns:1fr 2fr;gap:10px}
+  .cBtns button{padding:14px;font-size:16px}
+  .cBtns .main{background:#e0775a}
+
+  /* オーバーレイ */
+  #overlay{position:fixed;inset:0;background:rgba(15,10,28,.72);display:flex;align-items:center;justify-content:center;z-index:5}
+  .card{background:var(--panel);border-radius:10px;padding:22px 20px;width:min(86vw,340px);text-align:center;
+    box-shadow:0 6px 0 #16112a}
+  .card h2{margin:0 0 6px;font-size:24px}
+  .card p{margin:6px 0;color:var(--sub);font-size:14px}
+  .card .warn{color:#ffd36e;background:#43386a;border-radius:6px;padding:8px 10px;line-height:1.5}
+  .card .stars{font-size:34px;color:#ffe066;letter-spacing:.15em;margin:8px 0}
+  .card .btns{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+  .card .btns button{padding:12px;font-size:16px}
+  .card .btns .main{background:#e0775a}
+
+  /* ふたりで たいせん */
+  .vsEntry{padding:14px;font-size:17px;background:#5a8fd8}
+  #vsSetup{flex:1;display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto;margin:0 -12px;padding:0 12px 8px}
+  #vsSetup .lbl{font-size:14px;font-weight:normal;color:var(--accent);margin:6px 0 0}
+  .vsWho{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .vsWho .who{background:var(--panel);border-radius:8px;padding:10px;display:flex;flex-direction:column;align-items:center;gap:6px;border-top:4px solid var(--c)}
+  .vsWho .who span{font-size:13px;color:var(--sub)}
+  .vsWho .who button{padding:8px 14px;font-size:13px}
+  .p1{--c:#ffb36b}.p2{--c:#7fd7ff}
+  .vsStages{display:grid;gap:8px}
+  .vsStages button{padding:0 0 10px;overflow:hidden;text-align:center;display:flex;flex-direction:column;align-items:center}
+  .vsStages button .view{display:block;width:100%;height:64px;object-fit:cover;object-position:60% 100%;image-rendering:pixelated}
+  .vsStages button .nm{font-size:16px;margin:8px 0 2px}
+  .vsStages button .ds{font-size:12px;color:var(--sub)}
+  .vsStages button.on,.seg button.on{outline:3px solid var(--accent);outline-offset:-3px;background:var(--btn-hi)}
+  .seg{display:grid;grid-template-columns:repeat(var(--n,2),1fr);gap:6px}
+  .seg button{padding:12px 4px;font-size:14px}
+  .vsGo{padding:16px;font-size:20px;background:#e0775a;margin-top:6px}
+
+  /* たいせん画面：上が2P（さかさま）・まんなかが盤面・下が1P */
+  #app.vsMode{max-width:none;padding:0}
+  #versus{flex:1;display:flex;flex-direction:column;min-height:0;touch-action:none}
+  .vsSide{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--panel);border-top:4px solid var(--c)}
+  .vsSide.p1{padding-bottom:max(8px,env(safe-area-inset-bottom))}
+  .vsSide.p2{transform:rotate(180deg);padding-bottom:max(8px,env(safe-area-inset-top))}
+  .vsInfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+  .vsInfo .row{display:flex;align-items:center;gap:8px}
+  .vsInfo canvas{border-radius:0;flex:none}
+  .vsInfo .n{font-size:38px;color:var(--c);line-height:1}
+  .vsInfo .n small{font-size:14px;color:var(--sub);margin-left:2px}
+  .vsInfo .op{font-size:13px;color:var(--sub)}
+  .vsInfo .t{flex:1;font-size:15px}
+  .vsInfo .t.hurry{color:#ff8a8a}
+  .vsInfo .msg{font-size:22px;min-height:1.3em;color:#ffe066;white-space:nowrap}
+  .vsInfo .msg.big{font-size:34px;line-height:1}
+  .vsInfo .pause{padding:6px 10px;font-size:13px}
+  .vsPad{position:relative;width:150px;height:150px;flex:none;border-radius:50%;background:#231c3a;box-shadow:inset 0 0 0 3px #16112a;touch-action:none}
+  .vsPad i{position:absolute;width:50px;height:50px;display:flex;align-items:center;justify-content:center;font-style:normal;
+    font-size:24px;border-radius:8px;background:var(--btn);box-shadow:0 3px 0 #16112a;pointer-events:none}
+  .vsPad i.on{background:var(--c);color:#2a1f45;transform:translateY(2px);box-shadow:0 1px 0 #16112a}
+  .vsPad .u{left:50px;top:2px}.vsPad .d{left:50px;bottom:2px}.vsPad .l{left:2px;top:50px}.vsPad .r{right:2px;top:50px}
+  #vsWrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative}
+  #vsBoard{border-radius:0}
+  #vsEnd{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:10px;
+    background:rgba(29,22,48,.92);padding:16px;border-radius:10px;width:min(78vw,260px);box-shadow:0 6px 0 #16112a}
+  #vsEnd button{padding:12px;font-size:16px}
+  #vsEnd .main{background:#e0775a}
+  /* 3D版：盤面は three.js の canvas を、わくいっぱいに しく */
+  #boardWrap{position:relative!important}
+  #board3d,#vsBoard3d{position:absolute;inset:0}
+  #board3d canvas,#vsBoard3d canvas{width:100%;height:100%;border-radius:0}
+</style>
+<script src="common/art.js"></script>
+<script src="common/world.js"></script>
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<style>
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { touch-action: none; overscroll-behavior: none; }
-  button, a { touch-action: manipulation; }
-  .card { touch-action: pan-y; }
-  html, body { margin: 0; height: 100%; background: #1d1733; color: #f4eefc; overflow: hidden;
-    font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
-  #app { display: flex; flex-direction: column; height: 100%; max-width: 700px; margin: 0 auto; touch-action: none; }
-  .side { --c: #ffb36b; display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #2a2145; border-top: 4px solid var(--c); }
-  .side.p1 { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
-  .side.p2 { --c: #7fd7ff; transform: rotate(180deg); padding-bottom: max(8px, env(safe-area-inset-top)); }
-  .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-  .row { display: flex; align-items: baseline; gap: 10px; }
-  .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--c); align-self: center; flex: none; }
-  .n { font-size: 30px; font-weight: bold; color: var(--c); line-height: 1; }
-  .n small { font-size: 14px; margin-left: 2px; }
-  .op { font-size: 13px; color: #c9bde0; }
-  .t { font-size: 14px; }
-  .t.hurry { color: #ff8a8a; font-weight: bold; }
-  .pause { margin-left: auto; font: inherit; font-size: 12px; border: 0; border-radius: 10px; padding: 6px 10px; background: #3a2d5a; color: #f4eefc; }
-  .msg { min-height: 22px; font-size: 16px; font-weight: bold; color: #ffe08a; }
-  .msg.big { font-size: 26px; }
-  .pad { position: relative; width: 150px; height: 150px; flex: none; border-radius: 50%; background: #231c3a; box-shadow: inset 0 0 0 3px #16112a; touch-action: none; }
-  .pad i { position: absolute; width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; font-style: normal;
-    font-size: 20px; border-radius: 14px; background: #4a3a72; color: #fff; box-shadow: 0 3px 0 #16112a; pointer-events: none; }
-  .pad i.on { background: var(--c); color: #2a1f45; transform: translateY(2px); box-shadow: 0 1px 0 #16112a; }
-  .pad .u { left: 50px; top: 2px; } .pad .d { left: 50px; bottom: 2px; } .pad .l { left: 2px; top: 50px; } .pad .r { right: 2px; top: 50px; }
-  #wrap { position: relative; flex: 1; min-height: 0; overflow: hidden; }
-  #wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-  #badge { position: absolute; left: 6px; top: 50%; transform: translateY(-50%) rotate(-90deg); transform-origin: left center; font-size: 10px; color: #b6a8d3;
-    background: rgba(0,0,0,.3); border-radius: 999px; padding: 2px 8px; white-space: nowrap; margin-left: 10px; }
-  #menu { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(20,12,36,.45); }
-  #menu.hidden { display: none; }
-  .card { background: #fff7ee; color: #3a2440; border-radius: 20px; padding: 16px 18px; width: min(340px, 92%); max-height: 96%; overflow: auto; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,.35); }
-  .card h2 { margin: 2px 0 8px; font-size: 20px; }
-  .card h3 { margin: 10px 0 5px; font-size: 12px; color: #8a6f8f; font-weight: normal; }
-  .card p { margin: 4px 0 8px; font-size: 12px; color: #6b5470; line-height: 1.5; }
-  .seg { display: flex; gap: 6px; }
-  .seg button, .card .go, .card .sub { flex: 1; font: inherit; font-size: 13px; border: 0; border-radius: 12px; padding: 9px 6px; background: #eadff0; color: #3a2440; }
-  .seg button.on { background: #ff9a3c; color: #2b1600; font-weight: bold; }
-  .stages { display: flex; flex-direction: column; gap: 6px; }
-  .stages button { font: inherit; text-align: left; border: 0; border-radius: 12px; padding: 8px 12px; background: #eadff0; color: #3a2440; }
-  .stages button.on { background: #ffd2a6; box-shadow: inset 0 0 0 2px #ff9a3c; }
-  .stages small { display: block; font-size: 11px; color: #7a627e; margin-top: 2px; }
-  .card .go { display: block; width: 100%; margin-top: 12px; background: #ff9a3c; color: #2b1600; font-weight: bold; font-size: 16px; padding: 11px; }
-  .card .sub { display: block; width: 100%; margin-top: 6px; }
-  .card .ver { font-size: 10px; color: #b09aa8; margin: 6px 0 0; }
-  .card a { display: inline-block; margin-top: 10px; font-size: 12px; color: #9a6a3c; }
-</style>
 </head>
 <body>
 <div id="app">
-  <div class="side p2" data-p="1">
-    <div class="info">
-      <div class="row"><span class="dot"></span><span class="n"></span><span class="op"></span></div>
-      <div class="row"><span class="t"></span><button class="pause">ていし</button></div>
-      <div class="msg"></div>
+  <section id="select">
+    <h1>ハロウィンゲーム</h1>
+    <p class="lead">3Dばん ― おばけになって おかしを あつめよう</p>
+    <div class="wallet">
+      <img class="coin" id="coinPic" width="32" height="32" alt="">
+      <div class="cnt"><span id="coinCnt">0</span><small>おばけコイン</small></div>
+      <button id="shopBtn">ショップ</button>
     </div>
-    <div class="pad"><i class="u">▲</i><i class="l">◀</i><i class="r">▶</i><i class="d">▼</i></div>
-  </div>
-  <div id="wrap"><div id="badge">…</div><div id="menu"></div></div>
-  <div class="side p1" data-p="0">
-    <div class="info">
-      <div class="row"><span class="dot"></span><span class="n"></span><span class="op"></span></div>
-      <div class="row"><span class="t"></span><button class="pause">ていし</button></div>
-      <div class="msg"></div>
+    <div class="me">
+      <div class="pv" id="meBox"><canvas id="meCv" class="bob"></canvas><canvas id="meBuddy" class="bob late"></canvas></div>
+      <div class="txt"><span>いまの おばけ</span><button id="customBtn">おばけを かえる</button></div>
     </div>
-    <div class="pad"><i class="u">▲</i><i class="l">◀</i><i class="r">▶</i><i class="d">▼</i></div>
-  </div>
+    <button class="vsEntry" id="vsBtn">ふたりで たいせん</button>
+    <div id="stageList"></div>
+    <p class="ver">ver. 2027-01-01 17:53</p>
+  </section>
+
+  <section id="custom" class="hidden">
+    <div class="top">
+      <button id="cBack">◀ もどる</button>
+      <div class="ttl">おばけを つくろう</div>
+    </div>
+    <div class="pvBox"><div class="pv" id="cBox"><canvas id="cBig" class="bob"></canvas><canvas id="cBuddy" class="bob late"></canvas></div></div>
+    <div class="tabs" id="cTabs"></div>
+    <div class="opts" id="cOpts"></div>
+    <div class="cBtns">
+      <button id="cRandom">おまかせ</button>
+      <button class="main" id="cDone">できた！</button>
+    </div>
+  </section>
+
+  <section id="shop" class="hidden">
+    <div class="top">
+      <button id="sBack">◀ もどる</button>
+      <div class="ttl">ショップ</div>
+      <div class="have"><img class="coin" id="sCoinPic" width="16" height="16" alt=""><span id="sCoinCnt">0</span></div>
+    </div>
+    <div class="tabs" id="sTabs"></div>
+    <div id="shopList"></div>
+  </section>
+
+  <section id="play" class="hidden">
+    <div class="top">
+      <button id="backBtn">◀ もどる</button>
+      <div id="stageTitle"></div>
+    </div>
+    <div class="info">
+      <span>おかし のこり <b id="candyInfo">0</b></span>
+      <span id="powerInfo"></span>
+      <span>てすう <b id="moveInfo">0</b> <small id="parInfo"></small></span>
+    </div>
+    <div id="boardWrap"><div id="board3d"></div></div>
+    <div id="tip"></div>
+    <div class="controls">
+      <div></div>
+      <div class="pad">
+        <button class="u" data-dir="up">▲</button>
+        <button class="l" data-dir="left">◀</button>
+        <button class="r" data-dir="right">▶</button>
+        <button class="d" data-dir="down">▼</button>
+      </div>
+      <div class="side">
+        <button id="undoBtn">1て<br>もどす</button>
+        <button id="resetBtn">さいしょ<br>から</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="vsSetup" class="hidden">
+    <div class="top">
+      <button id="vsBack">◀ もどる</button>
+      <div class="ttl">ふたりで たいせん</div>
+    </div>
+    <div class="vsWho">
+      <div class="who p1"><canvas id="vsPv1" class="bob"></canvas><span>1P（したがわ）</span><button id="vsEdit">おばけを かえる</button></div>
+      <div class="who p2"><canvas id="vsPv2" class="bob late"></canvas><span>2P（うえがわ）</span><button id="vsRoll">おまかせ</button></div>
+    </div>
+    <h3 class="lbl">ステージ</h3>
+    <div class="vsStages" id="vsStages"></div>
+    <h3 class="lbl">おかしの でかた</h3>
+    <div class="seg" id="vsCandy"></div>
+    <h3 class="lbl">じかん</h3>
+    <div class="seg" id="vsTime" style="--n:3"></div>
+    <button class="vsGo" id="vsGo">はじめる！</button>
+  </section>
+
+  <section id="versus" class="hidden">
+    <div class="vsSide p2" data-p="1">
+      <div class="vsInfo">
+        <div class="row"><canvas class="face"></canvas><span class="n"></span><span class="op"></span></div>
+        <div class="row"><span class="t"></span><button class="pause">ていし</button></div>
+        <div class="msg"></div>
+      </div>
+      <div class="vsPad"><i class="u">▲</i><i class="l">◀</i><i class="r">▶</i><i class="d">▼</i></div>
+    </div>
+    <div id="vsWrap"><div id="vsBoard3d"></div><div id="vsEnd" class="hidden"></div></div>
+    <div class="vsSide p1" data-p="0">
+      <div class="vsInfo">
+        <div class="row"><canvas class="face"></canvas><span class="n"></span><span class="op"></span></div>
+        <div class="row"><span class="t"></span><button class="pause">ていし</button></div>
+        <div class="msg"></div>
+      </div>
+      <div class="vsPad"><i class="u">▲</i><i class="l">◀</i><i class="r">▶</i><i class="d">▼</i></div>
+    </div>
+  </section>
 </div>
+<div id="overlay" class="hidden"><div class="card" id="card"></div></div>
+<div id="toast" class="hidden"></div>
 
-<script type="module">
-import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+<!-- ===== ゲームのルール（画面に依存しない部分。tools/solve.js からも読み込む） ===== -->
+<script id="logic">
+/*
+  マップ記号
+  #  かべ           .  ゆか＋おかし     (空白) ゆか
+  P  プレイヤー      E  でぐち（おかしを全部とると開く）
+  R  おいかけおばけ（赤）  H  いったりきたり（青・よこ）  V  いったりきたり（青・たて）
+  M  かがみおばけ（紫：プレイヤーと左右反対に動く）
+  O  かぼちゃ（押せる）    L  ランタン（押せる・まわり1マスに敵が入れない）
+  C  おまもり（とると数ターン敵をやっつけられる）
+  1〜4 ワープ（同じ数字どうしでつながる）
+  ~  クモの巣のゆか（1回通ると通れなくなる）   *  クモの巣のゆか＋おかし
+*/
+const DIRS = {up:[0,-1], down:[0,1], left:[-1,0], right:[1,0]};
+const DIR_LIST = ['up','down','left','right'];
+const POWER_TURNS = 5;
+// 背景（場所）の表示名。画像は 背景/32x32 の 床_〇〇・壁_〇〇・景色_〇〇
+const PLACE = {まち:'まち', もり:'もり', みずうみ:'みずうみ', はたけ:'かぼちゃばたけ', まじょのいえ:'まじょの いえ', おはか:'おはか', やしき:'おばけやしき', おしろ:'おしろ', どうくつ:'どうくつ', ゆきのまち:'ゆきの まち', おかしのいえ:'おかしの いえ', サンタのこうじょう:'サンタの こうじょう', じんじゃ:'じんじゃ'};
 
-const $ = id => document.getElementById(id);
-const M = buildModels(THREE, { RoundedBoxGeometry, DecalGeometry, mergeVertices });
-const { STAGES, VS } = VSRules;
-const COLOR = ['#ffb36b', '#7fd7ff'];
-const LOOKS = [
-  { body: 'うさぎ', eye: 'まる', mouth: 'にっこり', color: '#fff8ee' },
-  { body: 'ねこ', eye: 'まる', mouth: 'まる', color: '#d6efff' },
+const LEVELS = [
+  { name:'おかしを あつめよう', bg:'まち', par:20,
+    tip:'おかしを ぜんぶ とると でぐちが ひらくよ。あおい てきは いったりきたり するだけ。',
+    map:[
+      '#########',
+      '#P  .  E#',
+      '# # # # #',
+      '#.  H  .#',
+      '# # # # #',
+      '#   .   #',
+      '#########',
+    ]},
+  { name:'おいかけてくる', bg:'もり', par:24,
+    tip:'あかい てきは まっすぐ ちかづいてくる。かべに ひっかけて にげよう。',
+    map:[
+      '#########',
+      '#P   .  #',
+      '# ## ## #',
+      '#.  #  .#',
+      '# #   # #',
+      '#   #   #',
+      '# ## ## #',
+      '#E  .  R#',
+      '#########',
+    ]},
+  { name:'かがみの てき', bg:'みずうみ', par:25,
+    tip:'むらさきの てきは きみと 左右はんたいに うごく。うえ・したは おなじ。',
+    map:[
+      '#########',
+      '#.   # .#',
+      '# # #   #',
+      '#P     M#',
+      '# #   # #',
+      '#.  E  .#',
+      '#########',
+    ]},
+  { name:'かぼちゃで とおせんぼ', bg:'はたけ', par:23,
+    tip:'オレンジの かぼちゃは おせるよ。みちを ふさいで てきを とおせんぼ！',
+    map:[
+      '#########',
+      '## #E#  #',
+      '# .  # ##',
+      '#      ##',
+      '# O #. .#',
+      '#P     R#',
+      '#########',
+    ]},
+  { name:'おまもりの ちから', bg:'まじょのいえ', par:25,
+    tip:'ピンクの おまもりを とると しばらく てきを おうちに かえせるよ。',
+    map:[
+      '#########',
+      '#C    .R#',
+      '# # # # #',
+      '#.  P  .#',
+      '# # # # #',
+      '#R.    C#',
+      '###.E.###',
+      '#########',
+    ]},
+  { name:'ワープの おはか', bg:'おはか', par:18,
+    tip:'おなじ いろの おはかに はいると ワープするよ。',
+    map:[
+      '#########',
+      '#P  #  1#',
+      '# # # # #',
+      '# . # . #',
+      '# # # # #',
+      '#1  #  R#',
+      '#.      #',
+      '#E#######',
+      '#########',
+    ]},
+  { name:'クモの す', bg:'やしき', par:18,
+    tip:'しろい あみの ゆかは 1かい とおると すが はって とおれなくなる。てきも とおれないよ。',
+    map:[
+      '#########',
+      '#P ~ ~ E#',
+      '# # # # #',
+      '#*  *  *#',
+      '# # # # #',
+      '#*  ~  R#',
+      '#########',
+    ]},
+  { name:'ランタンの あかり', bg:'おしろ', par:15,
+    tip:'きいろい ランタンの まわりには てきが はいれない。おして あんぜんな ばしょを つくろう。',
+    map:[
+      '#########',
+      '##P. R ##',
+      '# E     #',
+      '# #L #  #',
+      '#       #',
+      '#   #..##',
+      '#########',
+    ]},
+  // ここから下はショップで買うステージ。set は SETS の id。
+  // 星の記録は並び順で保存しているので、新しいステージは必ずいちばん下に足す
+  { name:'ワープと かぼちゃ', bg:'どうくつ', set:'どうくつ', par:20,
+    tip:'かぼちゃで みちを ふさいで、ワープで にげよう。どっちも つかわないと クリアできないよ。',
+    map:[
+      '#########',
+      '# P#  1##',
+      '# ###  E#',
+      '#.  .# ##',
+      '#    #.##',
+      '### 1O R#',
+      '#########',
+    ]},
+  { name:'あかりと クモの す', bg:'どうくつ', set:'どうくつ', par:22,
+    tip:'クモの すは 1かいしか とおれない。ランタンを どこに おすか よく かんがえよう。',
+    map:[
+      '#########',
+      '#     ~ #',
+      '#   #.~ #',
+      '# # #  ##',
+      '#  .R P.#',
+      '#~ #LE# #',
+      '#########',
+    ]},
+  { name:'おまもりの ぬけみち', bg:'どうくつ', set:'どうくつ', par:25,
+    tip:'あかい てきが 2ひき！ ワープと おまもりを つかう じゅんばんが だいじだよ。',
+    map:[
+      '#########',
+      '##R ##  #',
+      '##.  #1 #',
+      '##   ##R#',
+      '#1 # P .#',
+      '# .EC#  #',
+      '#########',
+    ]},
+  // クリスマス（3セット）。記号とルールは同じで、見た目だけクリスマスの絵に変わる（THEME_PROPS を参照）
+  { name:'こおりと プレゼント', bg:'ゆきのまち', set:'ゆきのまち', par:24,
+    tip:'こおりは 1かい とおると われるよ。てきも とおれない。プレゼントは おして うごかせるよ。',
+    map:[
+      '#########',
+      '# P # E #',
+      '#     #.#',
+      '#~. #~  #',
+      '## O#.  #',
+      '#   # R##',
+      '#########',
+    ]},
+  { name:'えんとつと ベル', bg:'ゆきのまち', set:'ゆきのまち', par:22,
+    tip:'えんとつに はいると もうひとつの えんとつへ ワープ！ ベルを とると しばらく てきを おうちに かえせるよ。',
+    map:[
+      '#########',
+      '#  1#.1.#',
+      '## ##  ##',
+      '## #E ###',
+      '#    #P #',
+      '#M.#  C##',
+      '#########',
+    ]},
+  { name:'プレゼントの はいたつ', bg:'ゆきのまち', set:'ゆきのまち', par:22,
+    tip:'プレゼントで みちを ふさいで、えんとつで ワープ。てきが 2ひき いるよ。',
+    map:[
+      '#########',
+      '# .P# 1.#',
+      '#O  # #.#',
+      '# #   E##',
+      '##VR#   #',
+      '## ## #1#',
+      '#########',
+    ]},
+  { name:'キャンドルの あかり', bg:'おかしのいえ', set:'おかしのいえ', par:27,
+    tip:'キャンドルの まわりには てきが はいれない。おして あんぜんな ばしょを つくろう。',
+    map:[
+      '#########',
+      '# 1R E# #',
+      '# L##   #',
+      '#.#1  P #',
+      '## ## #.#',
+      '# .    ##',
+      '#########',
+    ]},
+  { name:'あまい とおせんぼ', bg:'おかしのいえ', set:'おかしのいえ', par:26,
+    tip:'キャンドルと プレゼント、どっちを どこに おすか よく かんがえよう。',
+    map:[
+      '#########',
+      '#   # . #',
+      '#H  ROL #',
+      '# . #E.##',
+      '#       #',
+      '# ###  P#',
+      '#########',
+    ]},
+  { name:'ベルと うすい こおり', bg:'おかしのいえ', set:'おかしのいえ', par:21,
+    tip:'あかい てきが 2ひき！ ベルを とるのは いつが いいかな？',
+    map:[
+      '#########',
+      '####.# ##',
+      '# R .~ P#',
+      '#.##R# ##',
+      '#   ## ##',
+      '#  E#C ~#',
+      '#########',
+    ]},
+  { name:'こうじょう たんけん', bg:'サンタのこうじょう', set:'サンタのこうじょう', par:23,
+    tip:'ここからは しかけが 3つ！ キャンドルと えんとつと こおり、ぜんぶ つかおう。',
+    map:[
+      '#########',
+      '#V#     #',
+      '# ##ER ##',
+      '#  .~   #',
+      '# 1~1 .L#',
+      '##P ##. #',
+      '#########',
+    ]},
+  { name:'よるの みまわり', bg:'サンタのこうじょう', set:'サンタのこうじょう', par:26,
+    tip:'あかい てきが 2ひき。プレゼントと ベルと えんとつで きりぬけよう。',
+    map:[
+      '#########',
+      '#P##   E#',
+      '# # R# ##',
+      '#C#.  .##',
+      '#  R O1 #',
+      '#  1#.# #',
+      '#########',
+    ]},
+  { name:'サンタの ひみつきち', bg:'サンタのこうじょう', set:'サンタのこうじょう', par:30,
+    tip:'さいごの ステージ！ プレゼントと キャンドルと えんとつ、ぜんぶ つかって クリアしよう。',
+    map:[
+      '#########',
+      '#   E   #',
+      '#  1O.RL#',
+      '#1  .  P#',
+      '## #   ##',
+      '# .#H   #',
+      '#########',
+    ]},
+  // お正月（1セット）。記号とルールは同じで、見た目だけお正月の絵に変わる（THEME_PROPS を参照）
+  { name:'かがみもちと とびいし', bg:'じんじゃ', set:'じんじゃ', par:23,
+    tip:'とびいしは 1かい のると しずむよ。てきも わたれない。かがみもちは おして うごかせるよ。',
+    map:[
+      '#########',
+      '#   #PH #',
+      '##  O.# #',
+      '#.  # E #',
+      '##~R    #',
+      '#  . # ~#',
+      '#########',
+    ]},
+  { name:'とりいと おまもり', bg:'じんじゃ', set:'じんじゃ', par:24,
+    tip:'とりいを くぐると もうひとつの とりいへ ワープ！ おまもりで あかい てきを おいかえそう。',
+    map:[
+      '#########',
+      '#. ##  R#',
+      '#  .#1  #',
+      '#1   C  #',
+      '#    ##P#',
+      '# .RE   #',
+      '#########',
+    ]},
+  { name:'はつもうで', bg:'じんじゃ', set:'じんじゃ', par:30,
+    tip:'さいごの ステージ！ とりいと おまもりと とびいし、ぜんぶ つかって クリアしよう。',
+    map:[
+      '#########',
+      '## .#   #',
+      '#R ### 1#',
+      '#R   ~# #',
+      '# E## . #',
+      '##P.C1# #',
+      '#########',
+    ]},
 ];
-// カメラは2とおり（くらべるため）：
-//   top  … 真上から。キャラは うしろに少し たおして、顔が上（カメラ）を向くようにする
-//   tilt … 1人用と同じ（1Pがわから ななめに見下ろす）。キャラは たおさず、いつも こちら（カメラ）を向く
-const CAMS = { top: '真上から', tilt: 'ななめ（1人用と同じ）' };
-const isTop = () => cfg.cam === 'top';
-const FACE_TOP = { down: 0, right: Math.PI / 2, up: Math.PI, left: -Math.PI / 2 };
-const FACE_TILT = { down: 0, right: 0.7, up: 0, left: -0.7 };
-const faceOf = dir => (isTop() ? FACE_TOP : FACE_TILT)[dir];
-const ease = t => 1 - Math.pow(1 - t, 3);
-const clamp01 = t => Math.min(1, Math.max(0, t));
+// ショップで売るステージのセット（1セット3ステージ）
+const SETS = [
+  {id:'どうくつ', name:'ひかる どうくつ', text:'しかけが 2つ くみあわさった 3ステージ'},
+  {id:'ゆきのまち', name:'クリスマス① ゆきの まち', text:'プレゼント・えんとつ・こおりの 3ステージ'},
+  {id:'おかしのいえ', name:'クリスマス② おかしの いえ', text:'キャンドルや ベルを つかう 3ステージ'},
+  {id:'サンタのこうじょう', name:'クリスマス③ サンタの こうじょう', text:'しかけが 3つ！ むずかしい 3ステージ'},
+  {id:'じんじゃ', name:'おしょうがつ じんじゃ', text:'かがみもち・とりい・とびいしの 3ステージ'},
+];
 
-let cfg = { stage: 0, candy: 'all', time: 60, cam: 'top' };
-try { Object.assign(cfg, JSON.parse(localStorage.getItem('halloween-3d-vs')) || {}); } catch (e) {}
-if (!STAGES[cfg.stage]) cfg.stage = 0;
-if (!CAMS[cfg.cam]) cfg.cam = 'top';
-const saveCfg = () => localStorage.setItem('halloween-3d-vs', JSON.stringify(cfg));
-
-/* ---------- 3Dの用意 ---------- */
-const wrap = $('wrap');
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.NeutralToneMapping;
-wrap.prepend(renderer.domElement);
-const scene = new THREE.Scene();
-scene.background = new THREE.Color('#2b2450');
-scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.35;
-// 光：真上から（点対称のマップで、影の向きが上下どちらにもかたよらないように）
-scene.add(new THREE.HemisphereLight('#fff6ee', '#5a4a8a', 1.2));
-const key = new THREE.DirectionalLight('#fff0dc', 2.3);
-key.position.set(0.6, 10, 0.3); scene.add(key.target); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
-Object.assign(key.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 20 });
-key.shadow.radius = 4; key.shadow.bias = -0.0006; key.shadow.normalBias = 0.02;
-scene.add(key);
-const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 100);
-camera.up.set(0, 0, -1); // 画面の上＝マップの上（2Pがわ）
-
-const mesh = (geo, mat, cast = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = true; return m; };
-const felt = M.felt;
-
-// 決まった順に出る乱数
-function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-
-/* ---------- ステージ（真上から見る用：かべは低め） ---------- */
-const FLOOR_GEO = new RoundedBoxGeometry(0.97, 0.14, 0.97, 2, 0.045);
-const WALL_GEO = new RoundedBoxGeometry(1.0, 0.26, 1.0, 2, 0.05);
-const ROOF_GEO = new RoundedBoxGeometry(0.9, 0.1, 0.9, 2, 0.05);
-function pumpkin(scale = 1) {
-  const g = new THREE.Group(), m = felt('#ff9a3c'), m2 = felt('#f28a2e');
-  for (let k = 0; k < 6; k++) {
-    const a = k / 6 * Math.PI * 2, s = mesh(new THREE.SphereGeometry(1, 20, 14), k % 2 ? m : m2);
-    s.scale.set(0.2, 0.26, 0.26); s.position.set(Math.cos(a) * 0.14, 0.26, Math.sin(a) * 0.14); s.rotation.y = -a; g.add(s);
-  }
-  const stem = mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.14, 10), felt('#5d8a3c')); stem.position.y = 0.55; stem.rotation.z = 0.2; g.add(stem);
-  const leaf = mesh(new THREE.SphereGeometry(1, 12, 8), felt('#7cc46a'), false); leaf.scale.set(0.11, 0.025, 0.06); leaf.position.set(0.08, 0.52, 0.02); g.add(leaf);
-  g.scale.setScalar(scale);
-  return g;
-}
-let stageGroup = null;
-function buildStage(V) {
-  if (stageGroup) scene.remove(stageGroup);
-  const g = stageGroup = new THREE.Group();
-  const cx = (V.w - 1) / 2, cz = (V.h - 1) / 2, r = rng(11);
-  // 光：真上からは 真上（影が上下にかたよらない）、ななめは1人用と同じ向き
-  if (isTop()) key.position.set(0.6, 10, 0.3); else key.position.set(3, 8, 6);
-  if (!isTop()) g.add(M.stage(V)); // ななめは1人用と同じステージ（まどのある高い かべ）
-  else {
-  const floors = ['#626a8e', '#5a6188', '#6c7498'].map(c => felt(c));
-  const wallM = felt('#ecd2ac'), roofs = [felt('#e0645a'), felt('#d85a52'), felt('#6fa0d8')];
-  for (let y = 0; y < V.h; y++) for (let x = 0; x < V.w; x++) {
-    const X = x - cx, Z = y - cz;
-    if (V.tiles[y * V.w + x] === 'wall') {
-      const w = mesh(WALL_GEO, wallM); w.position.set(X, 0.13, Z); g.add(w);
-      // 外まわりは赤、内がわの かべは青い やね（点対称になるように色をきめる）
-      const edge = x === 0 || y === 0 || x === V.w - 1 || y === V.h - 1;
-      const rf = mesh(ROOF_GEO, edge ? roofs[(x + y) % 2] : roofs[2]); rf.position.set(X, 0.3, Z); g.add(rf);
-    } else {
-      const f = mesh(FLOOR_GEO, floors[(x + y) % 2 ? 0 : 1 + Math.floor(r() * 2)], false); f.position.set(X, -0.07, Z); g.add(f);
+function parseLevel(def){
+  const rows = def.map;
+  const h = rows.length, w = Math.max(...rows.map(r => r.length));
+  const tiles = new Array(w*h).fill('floor');
+  const warpGroups = {};
+  const s = {px:0, py:0, enemies:[], candy:[], charms:[], blocks:[], webbed:[], power:0, moves:0, status:'play'};
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++){
+    const ch = rows[y][x] ?? '#';
+    const i = y*w + x;
+    const enemy = (type, dx, dy) => s.enemies.push({type, x, y, dx, dy, hx:x, hy:y, hdx:dx, hdy:dy});
+    switch (ch){
+      case '#': tiles[i] = 'wall'; break;
+      case '.': s.candy.push(i); break;
+      case 'P': s.px = x; s.py = y; break;
+      case 'E': tiles[i] = 'exit'; break;
+      case 'R': enemy('chaser', 0, 0); break;
+      case 'H': enemy('bouncer', 1, 0); break;
+      case 'V': enemy('bouncer', 0, 1); break;
+      case 'M': enemy('mirror', 0, 0); break;
+      case 'O': s.blocks.push({type:'pumpkin', x, y}); break;
+      case 'L': s.blocks.push({type:'lantern', x, y}); break;
+      case 'C': s.charms.push(i); break;
+      case '~': tiles[i] = 'web'; break;
+      case '*': tiles[i] = 'web'; s.candy.push(i); break;
+      default:
+        if (/[1-4]/.test(ch)){ tiles[i] = 'warp'; (warpGroups[ch] ||= []).push(i); }
     }
   }
+  const warpTo = {}, warpNo = {};
+  for (const [no, list] of Object.entries(warpGroups)){
+    list.forEach(i => warpNo[i] = +no);
+    if (list.length === 2){ warpTo[list[0]] = list[1]; warpTo[list[1]] = list[0]; }
   }
-  // まわりの地面と、点対称に置いた かざり（かぼちゃランタン・草むら）
-  const ground = mesh(new THREE.PlaneGeometry(40, 40), felt('#3b3360'), false); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.15; g.add(ground);
-  const bushM = [felt('#4f8a5a'), felt('#5d9c66')], rr = rng(3);
-  const put = (obj, x, z) => { obj.position.set(x, -0.15, z); g.add(obj); };
-  for (let k = 0; k < 14; k++) {
-    const side = rr() < 0.5 ? 1 : -1;
-    const x = (rr() - 0.5) * (V.w + 1.5), z = side * (V.h / 2 + 0.6 + rr() * 1.8);
-    const kind = rr();
-    for (const s of [1, -1]) {
-      if (kind < 0.3) { const p = pumpkin(0.8); p.rotation.y = rr() * 6; put(p, s * x, s * z); }
-      else {
-        const b = new THREE.Group(), n = 2 + Math.floor(rr() * 2);
-        for (let j = 0; j < n; j++) { const s2 = mesh(new THREE.SphereGeometry(0.22 + j * 0.05, 16, 12), bushM[j % 2]); s2.scale.y = 0.75; s2.position.set((j - n / 2) * 0.25, 0.12, (j % 2) * 0.12); b.add(s2); }
-        put(b, s * x, s * z);
-      }
-    }
-  }
-  scene.add(g);
+  return { lv:{w, h, tiles, warpTo, warpNo}, state:s };
 }
 
-/* ---------- キャラ・おかし ---------- */
-// キャラを「向き（y回転）→ うしろに たおす → モデル」の順に重ねる
-function wrapChar(model) {
-  const root = new THREE.Group(), yaw = new THREE.Group(), tilt = new THREE.Group();
-  tilt.rotation.x = isTop() ? -0.85 : 0; tilt.add(model); yaw.add(tilt); root.add(yaw);
-  root.userData = { yaw, tilt, model, face: 0 };
-  return root;
+function cloneState(s){
+  return {px:s.px, py:s.py, enemies:s.enemies.map(e => ({...e})), candy:s.candy.slice(),
+    charms:s.charms.slice(), blocks:s.blocks.map(b => ({...b})), webbed:s.webbed.slice(),
+    power:s.power, moves:s.moves, status:s.status};
 }
-function ring(color) {
-  const g = new THREE.Group();
-  const t = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.05, 10, 40), new THREE.MeshBasicMaterial({ color }));
-  t.rotation.x = Math.PI / 2; g.add(t);
-  const d = new THREE.Mesh(new THREE.CircleGeometry(0.36, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.25 }));
-  d.rotation.x = -Math.PI / 2; g.add(d);
-  g.position.y = 0.01;
-  return g;
+function tileAt(lv, x, y){ return (x < 0 || y < 0 || x >= lv.w || y >= lv.h) ? 'wall' : lv.tiles[y*lv.w + x]; }
+function blockAt(s, x, y){ return s.blocks.findIndex(b => b.x === x && b.y === y); }
+function enemyAt(s, x, y){ return s.enemies.some(e => e.x === x && e.y === y); }
+function isWebbed(lv, s, x, y){ return s.webbed.includes(y*lv.w + x); }
+function exitOpen(s){ return s.candy.length === 0; }
+function litCells(lv, s){
+  const set = new Set();
+  for (const b of s.blocks) if (b.type === 'lantern')
+    for (const [dx, dy] of [[0,0],[1,0],[-1,0],[0,1],[0,-1]]) set.add((b.y+dy)*lv.w + (b.x+dx));
+  return set;
 }
-let chars = null; // {players:[], enemies:[], blocks:[], candy:Map, fx:[]}
-const at = (x, y, V) => [x - (V.w - 1) / 2, y - (V.h - 1) / 2];
-function buildChars(V) {
-  if (chars) [...chars.players, ...chars.enemies, ...chars.blocks, ...chars.rings].forEach(o => scene.remove(o));
-  if (chars) { chars.candy.forEach(c => scene.remove(c.obj)); chars.fx.forEach(f => scene.remove(f.obj)); }
-  chars = { players: [], enemies: [], blocks: [], rings: [], candy: new Map(), fx: [] };
-  V.players.forEach((p, k) => {
-    const o = wrapChar(M.ghost(LOOKS[k])); o.userData.face = faceOf(p.dir); scene.add(o); chars.players.push(o);
-    const rg = ring(COLOR[k]); scene.add(rg); chars.rings.push(rg);
+function playerBlocked(lv, s, x, y){
+  const t = tileAt(lv, x, y);
+  return t === 'wall' || (t === 'exit' && !exitOpen(s)) || isWebbed(lv, s, x, y);
+}
+function blockCanEnter(lv, s, x, y){
+  const t = tileAt(lv, x, y);
+  return !(t === 'wall' || t === 'exit' || isWebbed(lv, s, x, y) || blockAt(s, x, y) >= 0 || enemyAt(s, x, y));
+}
+function enemyBlocked(lv, s, x, y, lit){
+  const t = tileAt(lv, x, y);
+  return t === 'wall' || t === 'exit' || isWebbed(lv, s, x, y) || blockAt(s, x, y) >= 0 || lit.has(y*lv.w + x);
+}
+function tryEnemyMove(lv, s, e, mx, my, lit){
+  if (mx === 0 && my === 0) return false;
+  if (enemyBlocked(lv, s, e.x+mx, e.y+my, lit)) return false;
+  e.x += mx; e.y += my; e.dx = mx; e.dy = my;
+  return true;
+}
+function moveEnemy(lv, s, e, pdx, pdy, lit){
+  if (e.type === 'chaser'){
+    // まっすぐ近づく（距離の大きい方の軸を優先）。おまもり中は逃げる
+    let ddx = s.px - e.x, ddy = s.py - e.y;
+    if (s.power > 0){ ddx = -ddx; ddy = -ddy; }
+    const hx = Math.sign(ddx), vy = Math.sign(ddy);
+    const order = Math.abs(ddx) >= Math.abs(ddy) ? [[hx,0],[0,vy]] : [[0,vy],[hx,0]];
+    for (const [mx, my] of order) if (tryEnemyMove(lv, s, e, mx, my, lit)) return;
+  } else if (e.type === 'bouncer'){
+    if (!tryEnemyMove(lv, s, e, e.dx, e.dy, lit)){
+      const rx = -e.dx, ry = -e.dy;
+      if (!tryEnemyMove(lv, s, e, rx, ry, lit)){ e.dx = rx; e.dy = ry; }
+    }
+  } else if (e.type === 'mirror'){
+    tryEnemyMove(lv, s, e, -pdx, pdy, lit);
+  }
+}
+// ぶつかり判定。おまもり中なら敵をおうちへ、そうでなければつかまる
+function resolveHits(s, olds, ox, oy){
+  for (let i = 0; i < s.enemies.length; i++){
+    const e = s.enemies[i];
+    let hit = e.x === s.px && e.y === s.py;
+    if (!hit && olds) hit = olds[i].x === s.px && olds[i].y === s.py && e.x === ox && e.y === oy; // すれちがい
+    if (!hit) continue;
+    if (s.power > 0){ e.x = e.hx; e.y = e.hy; e.dx = e.hdx; e.dy = e.hdy; }
+    else { s.status = 'caught'; s.caughtBy = i; return false; }
+  }
+  return true;
+}
+// 1手すすめる。動けないときは null
+function step(lv, s0, dir){
+  if (s0.status !== 'play') return null;
+  const [dx, dy] = DIRS[dir];
+  const nx = s0.px + dx, ny = s0.py + dy;
+  if (playerBlocked(lv, s0, nx, ny)) return null;
+  const s = cloneState(s0);
+  const bi = blockAt(s, nx, ny);
+  if (bi >= 0){
+    if (!blockCanEnter(lv, s, nx+dx, ny+dy)) return null;
+    s.blocks[bi].x += dx; s.blocks[bi].y += dy;
+  }
+  const ox = s.px, oy = s.py;
+  if (tileAt(lv, ox, oy) === 'web') s.webbed.push(oy*lv.w + ox);
+  s.px = nx; s.py = ny;
+  const ni = ny*lv.w + nx;
+  if (lv.tiles[ni] === 'warp' && lv.warpTo[ni] != null){
+    const to = lv.warpTo[ni], tx = to % lv.w, ty = Math.floor(to / lv.w);
+    if (blockAt(s, tx, ty) < 0){ s.px = tx; s.py = ty; s.warped = true; }
+  }
+  s.moves++;
+  const pi = s.py*lv.w + s.px;
+  let k = s.candy.indexOf(pi); if (k >= 0) s.candy.splice(k, 1);
+  k = s.charms.indexOf(pi); if (k >= 0){ s.charms.splice(k, 1); s.power = POWER_TURNS + 1; }
+  if (tileAt(lv, s.px, s.py) === 'exit' && exitOpen(s)){ s.status = 'win'; return s; }
+  if (!resolveHits(s, null)) return s;
+  const lit = litCells(lv, s);
+  const olds = s.enemies.map(e => ({x:e.x, y:e.y}));
+  for (const e of s.enemies) moveEnemy(lv, s, e, dx, dy, lit);
+  if (!resolveHits(s, olds, ox, oy)) return s;
+  if (s.power > 0) s.power--;
+  return s;
+}
+function stateKey(s){
+  return [s.px+','+s.py,
+    s.enemies.map(e => e.x+','+e.y+(e.type === 'bouncer' ? ','+e.dx+','+e.dy : '')).join(';'),
+    s.candy.join(','), s.charms.join(','), s.blocks.map(b => b.x+','+b.y).join(';'),
+    s.webbed.slice().sort((a,b) => a-b).join(','), s.power].join('|');
+}
+</script>
+
+<!-- ===== 画面・操作 ===== -->
+<script>
+const $ = id => document.getElementById(id);
+const STORE = 'halloween-3d-stars';
+const ANIM_MS = 120;
+let stars = JSON.parse(localStorage.getItem(STORE) || '{}');
+let blinkTimer = null;
+let cur = 0, LV = null, S = null, prevS = null, hist = [], animStart = 0, cell = 32, dpr = 1;
+
+const C = {
+  floor:'#2d2546', floor2:'#2a2242', wall:'#8f7cf0', wallHi:'#b6a8ff', wallLo:'#6a57c9',
+  candy:'#ffd36e', candy2:'#ff9ad5', player:'#fffaf0', eye:'#2a1f45',
+  chaser:'#ff6b81', bouncer:'#5ec8ff', mirror:'#c38bff', scared:'#a8b8ff',
+  pumpkin:'#ff9a3c', stem:'#6fcf6a', lantern:'#ffe066', light:'rgba(255,224,102,0.20)',
+  exitC:'#4a405f', exitO:'#7dffb0', web:'rgba(255,255,255,0.35)', webbed:'#8c84a3',
+  charm:'#ff9ad5', warp:['#5ef0d0','#ffd36e','#ff9ad5','#a8c0ff'],
+};
+
+/* ---------- キャラの見た目 ---------- */
+const IMG = {};
+const SIZE = 32;
+const ENEMY_COLOR = {chaser:'赤', bouncer:'青', mirror:'紫'};
+const ENEMY_KINDS = ['どくろ', 'おめん'];
+let playerImg = null, enemyLook = [], candyLook = {};
+
+const pick = list => list[Math.floor(Math.random() * list.length)];
+// 3D版：おかしの名前（2D版では絵の一覧から さがしていた）
+const spriteNames = prefix => ({'おかし_': ['おかし_おにぎり', 'おかし_ぐるぐる', 'おかし_しかく', 'おかし_わたあめ', 'おかし_クッキー', 'おかし_板チョコ']})[prefix] || [];
+
+/* ---------- プレイヤーのおばけ（カスタム画面で選ぶ。端末に保存） ---------- */
+const LOOK_STORE = 'halloween-3d-look';
+// タブの並びと選択肢（スケッチの順）。null は「なし」
+const PARTS = [
+  {key:'body',  label:'からだ',   opts:['体_うさぎ', '体_ねこ', '体_いぬ', '体_まる', '体_サンタ', '体_トナカイ']},
+  {key:'eye',   label:'め',       opts:['目_まる', '目_ぎゅっ', '目_ちがい', '目_さんぼん', '目_ひとつ目', '目_ねむい', '目_おこり']},
+  {key:'mouth', label:'くち',     opts:['口_ひと', '口_は', '口_いち', '口_さんかく', '口_まる', '口_ハート', '口_にっこり']},
+  {key:'head',  label:'あたま',   opts:[null, '飾り_リボン_とがり', '飾り_リボン_まる', '飾り_サンタぼうし', '飾り_ヒイラギ', '飾り_ほし']},
+  {key:'hand',  label:'もちもの', opts:[null, '飾り_ランタン_ておけ', '飾り_ランタン_しかく', '飾り_ランタン_ぎざぎざ',
+    '飾り_プレゼント', '飾り_ベル', '飾り_くつした', '飾り_ステッキ',
+    'おかし_板チョコ', 'おかし_ぐるぐる', 'おかし_わたあめ', 'おかし_しかく', 'おかし_クッキー', 'おかし_おにぎり']},
+  {key:'buddy', label:'あいぼう', opts:['あいぼう_こうもり', 'あいぼう_くろねこ', 'あいぼう_かぼちゃ']},
+];
+/* ---------- おばけコインと持ちもの（端末に保存） ---------- */
+const SAVE_STORE = 'halloween-3d-save';
+const COIN_PER_STAR = 10;
+// 値段（仮）。変えるときはここだけ直す
+// タブごとの値段（あたま＝リボン・クリスマスの飾り／もちもの＝ランタン・クリスマスの持ちもの）
+const PRICE = {body:40, eye:20, mouth:20, head:30, hand:40, buddy:60};
+const SET_PRICE = 30; // 1セットでもらえるのは最大90枚。これより安くしておかないと、買うほど損になる
+const FREE = ['体_まる', '目_まる', '目_ねむい', '口_ひと', '口_いち']; // 最初から使える
+const isCandy = name => name.startsWith('おかし_');
+const priceOf = name => { const p = PARTS.find(p => p.opts.includes(name)); return p && PRICE[p.key]; };
+// owned：買ったもの・拾ったおかし・最初に選んだあいぼう・買ったステージ（'セット_〇〇'）の名前
+function loadSave(){
+  let d = {};
+  try { d = JSON.parse(localStorage.getItem(SAVE_STORE)) || {}; } catch (e) {}
+  return {spent: d.spent > 0 ? d.spent : 0, owned: Array.isArray(d.owned) ? d.owned : []};
+}
+const save = loadSave();
+const writeSave = () => localStorage.setItem(SAVE_STORE, JSON.stringify(save));
+const has = name => FREE.includes(name) || save.owned.includes(name);
+function gain(name){ if (!has(name)){ save.owned.push(name); writeSave(); } }
+// もらった枚数は「各ステージの最高記録の星 × 10」。だから同じステージをくり返しても増えず、記録をこえた分だけ増える
+const coins = () => LEVELS.reduce((sum, _, i) => sum + (stars[i] || 0) * COIN_PER_STAR, 0) - save.spent;
+function buy(name, price){
+  if (has(name) || coins() < price) return false;
+  save.spent += price; save.owned.push(name); writeSave();
+  return true;
+}
+const stageOpen = i => !LEVELS[i].set || has('セット_' + LEVELS[i].set);
+const ownedOpts = p => p.opts.filter(n => !n || has(n)); // 持っているものだけ（null は「なし」）
+
+// あたまの飾り＝頭の右上／もちもの＝右下（おかしは少し大きいので2ドット左）
+const ACC_AT = name => PARTS[3].opts.includes(name) ? [15, 0] : isCandy(name) ? [18, 17] : [20, 17];
+
+function randomLook(){
+  const lk = {};
+  PARTS.forEach(p => {
+    const list = ownedOpts(p), real = list.filter(Boolean);
+    lk[p.key] = !real.length || (real.length < list.length && Math.random() < 0.4) ? null : pick(real);
   });
-  V.enemies.forEach(e => { const o = wrapChar(M.enemy(e.type === 'chaser' ? '#ff7a7a' : '#5ec8f8')); scene.add(o); chars.enemies.push(o); });
-  V.blocks.forEach(() => { const o = pumpkin(1.05); scene.add(o); chars.blocks.push(o); });
+  return lk;
 }
-function candyObj(kind) {
-  const o = M.candy(M.CANDIES[kind]);
-  if (isTop()) { o.userData.inner.rotation.x = -1.15; o.userData.inner.position.y = 0.2; } // 真上から見えるように ねかせる
-  scene.add(o);
-  return o;
+// 保存された見た目を読む。はじめて（または壊れている・持っていない部分）は、持っているものからランダムで埋める
+function loadLook(){
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(LOOK_STORE)) || {}; } catch (e) {}
+  const base = randomLook(), lk = {};
+  PARTS.forEach(p => { lk[p.key] = ownedOpts(p).includes(saved[p.key]) ? saved[p.key] : base[p.key]; });
+  return lk;
 }
-function pulse(i, color, V) {
-  const o = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.05, 8, 32), new THREE.MeshBasicMaterial({ color, transparent: true }));
-  o.rotation.x = Math.PI / 2; const [x, z] = at(i % V.w, Math.floor(i / V.w), V); o.position.set(x, 0.05, z);
-  scene.add(o); chars.fx.push({ obj: o, t0: performance.now() });
+function saveLook(){ localStorage.setItem(LOOK_STORE, JSON.stringify(look)); }
+let look = loadLook();
+saveLook();
+
+// 体＋目＋口＋アクセサリー（あたま・もちもの）を32×32に重ねる。目と口の位置はどの体でも共通
+// 3D版：おばけの3Dモデルを撮った絵（common/art.js）
+function makePlayer(lk = look){ return ART.player(lk); }
+function rollLooks(){
+  enemyLook = S.enemies.map(() => pick(ENEMY_KINDS));
+  candyLook = {};
+  S.candy.forEach(i => { candyLook[i] = pick(spriteNames('おかし_')); });
 }
 
-/* ---------- カメラ：盤面がちょうど入る高さ ---------- */
-function fit() {
-  const w = wrap.clientWidth, h = wrap.clientHeight, V = VSRules.V;
-  if (!w || !h) return;
-  renderer.setSize(w, h, false);
-  camera.aspect = w / h;
-  const vw = V ? V.w : 9, vh = V ? V.h : 9;
-  if (isTop()) {
-    camera.fov = 24; camera.up.set(0, 0, -1);
-    const W = vw / 2 + 0.15, H = vh / 2 + 0.15, tn = Math.tan(camera.fov / 2 * Math.PI / 180);
-    const d = Math.max(H / tn, W / (tn * camera.aspect)) + 0.6; // +0.6：かべの上の高さの分
-    camera.position.set(0, d, 0); camera.lookAt(0, 0, 0);
-    camera.updateProjectionMatrix();
-    return;
+// 1ドットが実機の整数ピクセルになる、cssMax 以下でいちばん大きい表示サイズ
+// 3D版：絵（canvas）を なめらかに 縮めて描く
+function pixelSize(cssMax){ return cssMax; }
+function paint(cv, src, cssMax){
+  const d = window.devicePixelRatio || 1, n = Math.round(cssMax * d);
+  cv.width = cv.height = n;
+  const g = cv.getContext('2d');
+  g.clearRect(0, 0, n, n); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, n, n);
+  cv.style.width = cv.style.height = cssMax + 'px';
+  return cssMax;
+}
+// おばけ＋あいぼう（半分の大きさ）を並べて描く
+function drawPreview(ghostCv, buddyCv, box, cssMax){
+  const s = paint(ghostCv, makePlayer(), cssMax);
+  buddyCv.classList.toggle('hidden', !look.buddy); // あいぼうを選ぶ前
+  if (look.buddy) paint(buddyCv, ART.item(look.buddy), s / 2);
+  box.style.cssText = `--dot:${s / SIZE}px`;
+}
+
+/* ---------- おばけを つくる画面 ---------- */
+let cTab = 0;
+const MORE = { // 選択肢の下に出す、ふやし方のヒント
+  hand:'ランタンや クリスマスの もちものは ショップで かえるよ。<br>おかしは ステージで ひろうと ふえるよ。',
+  other:'ショップで かうと ふえるよ。',
+};
+function showCustom(){
+  showScreen('custom');
+  renderCustom(true);
+}
+function renderCustom(top = false){
+  drawPreview($('cBig'), $('cBuddy'), $('cBox'), 160);
+  const tabs = $('cTabs'); tabs.innerHTML = '';
+  PARTS.forEach((p, i) => {
+    const b = document.createElement('button');
+    b.textContent = p.label;
+    b.className = i === cTab ? 'on' : '';
+    b.onclick = () => { cTab = i; renderCustom(true); };
+    tabs.appendChild(b);
+  });
+  // 選択肢は「いまのおばけに、そのパーツをつけた姿」で見せる
+  const part = PARTS[cTab], opts = $('cOpts'), keep = top ? 0 : opts.scrollTop;
+  opts.innerHTML = '';
+  ownedOpts(part).forEach(name => {
+    const b = document.createElement('button');
+    b.className = look[part.key] === name ? 'on' : '';
+    const cv = document.createElement('canvas');
+    paint(cv, ART.option(part.key, name, look), 64); // 3D版：め・くちは顔のアップ、もちもの・あいぼうは そのものを大きく
+    b.appendChild(cv);
+    if (!name){ const t = document.createElement('span'); t.className = 'tag'; t.textContent = 'なし'; b.appendChild(t); }
+    b.onclick = () => { look[part.key] = name; saveLook(); renderCustom(); };
+    opts.appendChild(b);
+  });
+  if (part.opts.some(n => n && !has(n))){
+    const t = document.createElement('p');
+    t.className = 'note'; t.innerHTML = MORE[part.key] || MORE.other;
+    opts.appendChild(t);
   }
-  // ななめ：1人用（比較ア）と同じ角度（54°）で、盤面がちょうど入るきょりを さがす
-  camera.fov = 34; camera.up.set(0, 1, 0);
-  const p = 54 * Math.PI / 180, dir = new THREE.Vector3(0, Math.sin(p), Math.cos(p)), target = new THREE.Vector3(0, 0.15, 0.1);
-  const pts = [];
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const y of [0, 0.66]) pts.push(new THREE.Vector3(sx * (vw / 2 + 0.1), y, sz * (vh / 2 + 0.1)));
-  let d = 14;
-  for (let it = 0; it < 8; it++) {
-    camera.position.copy(target).addScaledVector(dir, d); camera.lookAt(target);
-    camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-    let mx = 0, my = 0;
-    for (const v of pts) { const q = v.clone().project(camera); mx = Math.max(mx, Math.abs(q.x)); my = Math.max(my, Math.abs(q.y)); }
-    d *= Math.max(mx / 0.97, my / 0.97);
+  opts.scrollTop = keep;
+}
+$('cRandom').onclick = () => { look = randomLook(); saveLook(); renderCustom(); };
+$('cDone').onclick = () => showSelect();
+$('cBack').onclick = () => showSelect();
+$('customBtn').onclick = showCustom;
+$('meBox').onclick = showCustom;
+
+/* ---------- ショップ ---------- */
+const coinImg = px => `<img class="coin" src="${ART.coinURL()}" width="${px}" height="${px}" alt="">`;
+const sceneImg = id => `<img class="view" src="${ART.sceneURL(id)}" alt="">`;
+let sTab = 0;
+function showShop(tab = 0){ sTab = tab; showScreen('shop'); renderShop(true); }
+// 「いまのおばけに、そのパーツだけをつけた姿」（目や口がかくれないよう、ほかのアクセサリーは外す）。あいぼうは、あいぼうだけ
+const wearing = (key, name) => ART.option(key, name, {...look, head:null, hand:null});
+function priceTag(price, owned){
+  const d = document.createElement('span');
+  d.className = 'price' + (!owned && coins() < price ? ' short' : '');
+  d.innerHTML = owned ? 'もってるよ' : coinImg(16) + price;
+  return d;
+}
+function renderShop(top = false){
+  const list = $('shopList'), tabs = $('sTabs'), keep = top ? 0 : list.scrollTop;
+  $('sCoinCnt').textContent = coins();
+  tabs.innerHTML = ''; list.innerHTML = '';
+  ['きせかえ', 'ステージ'].forEach((t, i) => {
+    const b = document.createElement('button');
+    b.textContent = t; b.className = i === sTab ? 'on' : '';
+    b.onclick = () => { sTab = i; renderShop(true); };
+    tabs.appendChild(b);
+  });
+  if (sTab === 0) PARTS.forEach(p => {
+    const h = document.createElement('h3'), box = document.createElement('div');
+    h.textContent = p.label; box.className = 'goods';
+    p.opts.filter(n => n && !isCandy(n) && !FREE.includes(n)).forEach(name => {
+      const b = document.createElement('button'), cv = document.createElement('canvas'), owned = has(name);
+      paint(cv, wearing(p.key, name), 64);
+      b.appendChild(cv); b.appendChild(priceTag(priceOf(name), owned));
+      if (owned) b.className = 'sold';
+      else b.onclick = () => askBuy({name, price:priceOf(name), part:p});
+      box.appendChild(b);
+    });
+    list.appendChild(h); list.appendChild(box);
+  });
+  else {
+    SETS.forEach(set => {
+      const b = document.createElement('button'), owned = has('セット_' + set.id);
+      b.innerHTML = `${sceneImg(set.id)}<span class="nm">${set.name}</span><span class="ds">${set.text}</span>`;
+      b.appendChild(priceTag(SET_PRICE, owned));
+      b.className = owned ? 'set sold' : 'set';
+      if (!owned) b.onclick = () => askBuy({name:'セット_' + set.id, price:SET_PRICE, set});
+      list.appendChild(b);
+    });
+    const t = document.createElement('p');
+    t.className = 'note'; t.textContent = 'かった ステージは、ステージを えらぶ がめんに ならぶよ。';
+    list.appendChild(t);
   }
+  list.scrollTop = keep;
 }
-addEventListener('resize', fit);
-
-/* ---------- 画面の流れ ---------- */
-const menu = $('menu');
-function showSetup() {
-  const st = STAGES.map((s, i) => `<button data-st="${i}" class="${i === cfg.stage ? 'on' : ''}">${s.name}<small>${s.text}</small></button>`).join('');
-  const seg = (key, list) => `<div class="seg">${list.map(([v, l]) => `<button data-k="${key}" data-v="${v}" class="${cfg[key] == v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-  menu.innerHTML = `<div class="card"><h2>ふたりで たいせん（3D）</h2>
-    <p>スマホを たてにして つくえに おき、上と下から 1人ずつ。<br>PC：1P＝やじるしキー／2P＝WASD</p>
-    <h3>カメラ（くらべる）</h3>${seg('cam', Object.entries(CAMS))}
-    <h3>ステージ</h3><div class="stages">${st}</div>
-    <h3>おかしの でかた</h3>${seg('candy', [['all', 'さいしょから ぜんぶ'], ['grow', 'だんだん ふえる']])}
-    <h3>じかん</h3>${seg('time', [[45, '45びょう'], [60, '60びょう'], [90, '90びょう']])}
-    <button class="go" id="go">はじめる！</button>
-    <a href="比較_ア_本当の3D.html">◀ 1人用（ステージ1）へ</a><p class="ver">ver. 2027-01-01 15:33</p></div>`;
-  menu.classList.remove('hidden');
-  menu.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { cfg.stage = +b.dataset.st; saveCfg(); preview(); showSetup(); });
-  menu.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const v = b.dataset.v; cfg[b.dataset.k] = isNaN(v) ? v : +v; saveCfg(); if (b.dataset.k === 'cam') preview(); showSetup(); });
-  $('go').onclick = begin;
+// 買う前の確認 → 買ったあとの案内
+function askBuy(item){
+  const {name, price, part, set} = item, rest = coins() - price, ok = rest >= 0;
+  // パーツで使い切ると、新しいステージが買えなくなる。その前に知らせる
+  const warn = ok && part && rest < SET_PRICE && SETS.some(x => !has('セット_' + x.id));
+  $('card').innerHTML = `<h2>${ok ? 'これを かう？' : 'コインが たりないよ'}</h2>
+    <div class="buyPic">${set ? sceneImg(set.id) : '<canvas id="buyCv"></canvas>'}</div>
+    <div class="price">${coinImg(16)}${price}</div>
+    <p>${ok ? `いま ${coins()}まい → のこり ${rest}まい` : `あと ${-rest}まい あつめよう`}</p>
+    ${warn ? `<p class="warn">かうと、あたらしい ステージ（${SET_PRICE}まい）が かえなくなるよ</p>` : ''}
+    <div class="btns">${ok ? '<button class="main" id="buyYes">かう</button>' : ''}<button id="buyNo">${ok ? 'やめる' : 'とじる'}</button></div>`;
+  if (part) paint($('buyCv'), wearing(part.key, name), 128);
+  if (ok) $('buyYes').onclick = () => { if (buy(name, price)){ renderShop(); showBought(item); } };
+  $('buyNo').onclick = hideOverlay;
+  $('overlay').classList.remove('hidden');
 }
-// せってい中も、うしろに えらんだステージを出しておく
-function preview() {
-  const V = VSRules.start(cfg, performance.now());
-  V.phase = 'setup';
-  buildStage(V); buildChars(V); fit();
-}
-// カメラを かえたとき：いまの ゲームのまま、ステージとキャラを作りなおす
-function rebuild() { const V = VSRules.V; buildStage(V); buildChars(V); fit(); }
-function begin() {
-  menu.classList.add('hidden');
-  const V = VSRules.start(cfg, performance.now());
-  buildStage(V); buildChars(V); fit();
-  hud.last = [{}, {}];
-}
-function showCard(html, binds) {
-  menu.innerHTML = `<div class="card">${html}</div>`;
-  menu.classList.remove('hidden');
-  Object.entries(binds).forEach(([id, fn]) => $(id).onclick = fn);
-}
-function pause() {
-  const V = VSRules.V;
-  if (V && V.phase === 'pause') return resume();
-  if (!V || (V.phase !== 'play' && V.phase !== 'count')) return;
-  if (!VSRules.pause(performance.now())) return;
-  setPads(null);
-  const other = isTop() ? 'tilt' : 'top';
-  showCard(`<h2>ていし ちゅう</h2><button class="go" id="goOn">つづける</button><button class="sub" id="cam">カメラを「${CAMS[other]}」に</button><button class="sub" id="again">さいしょから</button><button class="sub" id="toSetup">ステージを かえる</button>`,
-    { goOn: resume, again: begin, toSetup: showSetup, cam: () => { cfg.cam = other; saveCfg(); rebuild(); pause(); pause(); } });
-}
-function resume() {
-  const dt = VSRules.resume(performance.now());
-  chars.candy.forEach(c => { if (c.gone) c.gone += dt; });
-  menu.classList.add('hidden');
-}
-document.querySelectorAll('.pause').forEach(b => b.onclick = pause);
-
-/* ---------- 操作（試作版と同じ：パッドに指をのせた向きに すすむ） ---------- */
-const FLIP = { up: 'down', down: 'up', left: 'right', right: 'left' };
-const pads = [];
-document.querySelectorAll('.pad').forEach(pad => {
-  const no = +pad.closest('.side').dataset.p;
-  const set = dir => {
-    const V = VSRules.V;
-    if (V && (V.phase === 'play' || V.phase === 'count')) V.players[no].hold = dir;
-    const shown = dir && no ? FLIP[dir] : dir; // 2Pのパッドは さかさま
-    pad.querySelectorAll('i').forEach(el => el.classList.toggle('on', el.className.split(' ')[0] === { up: 'u', down: 'd', left: 'l', right: 'r' }[shown]));
+function showBought({name, part, set}){
+  $('card').innerHTML = `<h2>かったよ！</h2>
+    <div class="buyPic">${set ? sceneImg(set.id) : '<canvas id="buyCv"></canvas>'}</div>
+    <div class="btns"><button class="main" id="useNow">${set ? 'さっそく あそぶ' : 'さっそく つける'}</button><button id="buyNo">ショップに もどる</button></div>`;
+  if (part) paint($('buyCv'), wearing(part.key, name), 128);
+  $('useNow').onclick = () => {
+    if (set) return startLevel(LEVELS.findIndex(l => l.set === set.id));
+    look[part.key] = name; saveLook(); cTab = PARTS.indexOf(part); showCustom();
   };
-  pads.push(set);
+  $('buyNo').onclick = hideOverlay;
+}
+$('shopBtn').onclick = () => showShop();
+$('sBack').onclick = () => showSelect();
+
+// はじめての人は、あいぼうを1匹えらぶ（残りはショップで買う）
+function pickBuddy(){
+  const list = PARTS.find(p => p.key === 'buddy').opts;
+  let sel = null;
+  $('card').innerHTML = `<h2>あいぼうを えらぼう</h2><p>いっしょに いく こを 1ぴき えらんでね</p>
+    <div class="picks">${list.map((_, i) => `<button id="pick${i}"><canvas id="pickCv${i}"></canvas></button>`).join('')}</div>
+    <div class="btns"><button class="main hidden" id="pickOk">このこに する！</button></div>`;
+  list.forEach((name, i) => {
+    paint($('pickCv' + i), ART.item(name), 64);
+    $('pick' + i).onclick = () => {
+      sel = name;
+      list.forEach((_, k) => { $('pick' + k).className = k === i ? 'on' : ''; });
+      $('pickOk').classList.remove('hidden');
+    };
+  });
+  $('pickOk').onclick = () => { if (!sel) return; gain(sel); look.buddy = sel; saveLook(); showSelect(); };
+  $('overlay').classList.remove('hidden');
+}
+
+let toastTimer = null;
+function toast(html){
+  $('toast').innerHTML = html; $('toast').classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').classList.add('hidden'), 2200);
+}
+
+/* ---------- 画面切りかえ ---------- */
+function showScreen(id){
+  ['select', 'custom', 'shop', 'play', 'vsSetup', 'versus'].forEach(k => $(k).classList.toggle('hidden', k !== id));
+  $('app').classList.toggle('playing', id === 'play');
+  $('app').classList.toggle('vsMode', id === 'versus');
+  if (id !== 'versus') vsStop();
+  if (window.R3) R3.setActive(id === 'play');
+  if (window.VR) VR.setActive(id === 'versus');
+  $('toast').classList.add('hidden'); hideOverlay();
+}
+function showSelect(){
+  showScreen('select');
+  $('coinCnt').textContent = coins();
+  drawPreview($('meCv'), $('meBuddy'), $('meBox'), 64);
+  const list = $('stageList'); list.innerHTML = '';
+  LEVELS.forEach((lvDef, i) => {
+    if (!stageOpen(i)) return;
+    const b = document.createElement('button');
+    const n = stars[i] || 0;
+    b.innerHTML = `<span class="no">ステージ ${i+1}<span class="pl">${PLACE[lvDef.bg]}</span></span><span class="nm">${lvDef.name}</span>` +
+      `<span class="st">${'★'.repeat(n)}${'☆'.repeat(3-n)}</span>`;
+    b.onclick = () => startLevel(i);
+    list.appendChild(b);
+  });
+  if (!look.buddy) pickBuddy();
+}
+function startLevel(i, keepLook = false){
+  cur = i;
+  const p = parseLevel(LEVELS[i]);
+  LV = p.lv; S = p.state; prevS = null; hist = [];
+  if (!keepLook) rollLooks();
+  showScreen('play');
+  $('stageTitle').textContent = `ステージ ${i+1}  ${LEVELS[i].name}`;
+  $('tip').textContent = LEVELS[i].tip;
+  updateInfo(); R3.start(LV, S);
+}
+
+/* ---------- 操作 ---------- */
+function move(dir){
+  if (!S || S.status !== 'play' || !$('overlay').classList.contains('hidden')) return;
+  const n = step(LV, S, dir);
+  if (!n) return;
+  hist.push(S); prevS = S; S = n; animStart = performance.now();
+  updateInfo(); R3.show(S, prevS); pickUpCandy(hist[hist.length-1], S);
+  if (S.status !== 'play') setTimeout(showResult, ANIM_MS + 120);
+}
+// はじめて拾ったおかしは、「もちもの」で使えるようになる（1てもどしても、持ったまま）
+function pickUpCandy(from, to){
+  from.candy.filter(i => !to.candy.includes(i)).forEach(i => {
+    const name = candyLook[i];
+    if (has(name)) return;
+    gain(name);
+    toast(`<img src="${ART.itemURL(name)}" alt=""><span>あたらしい おかし！<br>おばけに もたせられるよ</span>`);
+  });
+}
+function undo(){
+  if (!hist.length) return;
+  hideOverlay(); prevS = null; S = hist.pop(); updateInfo(); R3.show(S, null);
+}
+function reset(){ startLevel(cur, true); }
+
+document.querySelectorAll('[data-dir]').forEach(b => {
+  b.addEventListener('pointerdown', e => { e.preventDefault(); move(b.dataset.dir); });
+});
+$('undoBtn').onclick = undo;
+$('resetBtn').onclick = reset;
+$('backBtn').onclick = showSelect;
+const KEYMAP = {ArrowUp:'up', ArrowDown:'down', ArrowLeft:'left', ArrowRight:'right', w:'up', s:'down', a:'left', d:'right'};
+addEventListener('keydown', e => {
+  if ($('play').classList.contains('hidden')) return;
+  if (KEYMAP[e.key]){ e.preventDefault(); move(KEYMAP[e.key]); }
+  else if (e.key === 'z' || e.key === 'Backspace') undo();
+  else if (e.key === 'r') reset();
+});
+// スワイプ
+let touch0 = null;
+$('boardWrap').addEventListener('touchstart', e => { const t = e.touches[0]; touch0 = {x:t.clientX, y:t.clientY}; }, {passive:true});
+$('boardWrap').addEventListener('touchmove', e => e.preventDefault(), {passive:false});
+$('boardWrap').addEventListener('touchend', e => {
+  if (!touch0) return;
+  const t = e.changedTouches[0], dx = t.clientX - touch0.x, dy = t.clientY - touch0.y;
+  touch0 = null;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) return;
+  move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
+});
+
+/* ---------- 結果表示 ---------- */
+function starCount(moves, par){
+  if (!par) return 3;
+  return moves <= par ? 3 : moves <= Math.ceil(par*1.5) ? 2 : 1;
+}
+function showResult(){
+  const card = $('card');
+  if (S.status === 'win'){
+    const par = LEVELS[cur].par, n = starCount(S.moves, par);
+    const before = coins();
+    if (n > (stars[cur] || 0)){ stars[cur] = n; localStorage.setItem(STORE, JSON.stringify(stars)); }
+    const got = coins() - before;
+    const next = LEVELS.findIndex((_, i) => i > cur && stageOpen(i)), hasNext = next >= 0;
+    const toShop = !hasNext && SETS.some(x => !has('セット_' + x.id)); // 最後まで来たら、新しいステージを案内する
+    card.innerHTML = `<h2>クリア！</h2><div class="stars">${'★'.repeat(n)}${'☆'.repeat(3-n)}</div>
+      <p>${S.moves} てで クリア${par ? `（もくひょう ${par} て）` : ''}</p>
+      ${got ? `<div class="gain">${coinImg(32)}<span>＋${got} おばけコイン</span>${coinRain(got)}</div><p>ぜんぶで ${coins()}まい</p>`
+            : n < 3 ? '<p>まえより ★が ふえると コインが もらえるよ</p>' : '<p>このステージの コインは ぜんぶ もらったよ</p>'}
+      <div class="btns">${hasNext ? '<button class="main" id="nextBtn">つぎの ステージへ</button>' : ''}
+      ${toShop ? '<button class="main" id="toShopBtn">あたらしい ステージを みる</button>' : ''}
+      <button id="againBtn">もういちど</button><button id="selBtn">ステージを えらぶ</button></div>`;
+    if (hasNext) $('nextBtn').onclick = () => startLevel(next);
+    if (toShop) $('toShopBtn').onclick = () => showShop(1);
+    $('againBtn').onclick = reset; $('selBtn').onclick = showSelect;
+  } else {
+    card.innerHTML = `<h2>つかまった！</h2><p>1て もどして やりなおせるよ</p>
+      <div class="btns"><button class="main" id="ovUndo">1て もどす</button>
+      <button id="ovReset">さいしょから</button></div>`;
+    $('ovUndo').onclick = undo; $('ovReset').onclick = reset;
+  }
+  $('overlay').classList.remove('hidden');
+}
+// もらった枚数に合わせて、コインの絵を6〜18枚ふらせる
+function coinRain(n){
+  return Array.from({length:Math.round(n * 0.6)}, (_, i) =>
+    `<span class="fall" style="--x:${Math.round(Math.random()*200 - 108)}px;animation-delay:${i*60}ms">${coinImg(16)}</span>`).join('');
+}
+function hideOverlay(){ $('overlay').classList.add('hidden'); }
+function updateInfo(){
+  $('candyInfo').textContent = S.candy.length;
+  $('moveInfo').textContent = S.moves;
+  const par = LEVELS[cur].par;
+  $('parInfo').textContent = par ? `/ ${par}` : '';
+  $('powerInfo').textContent = S.power > 0 ? `おまもり あと ${S.power}` : '';
+}
+
+/* ---------- 描画：3D版は ページの下の R3（three.js）が描く ---------- */
+
+/* ---------- ふたりで たいせん ---------- */
+// スマホを上下からはさんで持ち、2人が同時に動かす（リアルタイム）。おかしを たくさん とった方の かち
+// マップ記号：A＝1P（した） B＝2P（うえ） .＝おかし（の出る場所） # かべ  O かぼちゃ（おせる）
+//   R おいかけおばけ（近い方を追う）  H/h いったりきたり よこ（右むき／左むき）  V/v たて（下むき／上むき）
+// マップは点対称（180度まわすと同じ）にして、上がわ・下がわのどちらでも公平にする
+const VS_STAGES = [
+  {name:'おかし ひろば', bg:'まち', text:'てきは いないよ。はやいもの がち！', map:[
+    '#########',
+    '#.. . ..#',
+    '#.#.B.#.#',
+    '#   .   #',
+    '#.#. .#.#',
+    '#   .   #',
+    '#.#.A.#.#',
+    '#.. . ..#',
+    '#########']},
+  {name:'かぼちゃ ころころ', bg:'はたけ', text:'かぼちゃを おして あいての みちを ふさごう', map:[
+    '#########',
+    '#. . . .#',
+    '# O#B#O #',
+    '#.H. . .#',
+    '#. .#. .#',
+    '#. . .h.#',
+    '# O#A#O #',
+    '#. . . .#',
+    '#########']},
+  {name:'おばけが くるよ', bg:'おはか', text:'てきに ぶつかると おかしを おとすよ', map:[
+    '#########',
+    '#.  .  .#',
+    '#.##B##.#',
+    '#.R . . #',
+    '#.#. .#.#',
+    '# . . R.#',
+    '#.##A##.#',
+    '#.  .  .#',
+    '#########']},
+];
+// ゲームバランスの つまみ（ためしながら ここを かえる）
+const VS = {
+  stepMs:170,      // プレイヤーが1マス すすむ時間
+  chaserMs:430,    // おいかけおばけが1マス すすむ時間
+  bouncerMs:330,   // いったりきたりが1マス すすむ時間
+  enemyWait:1000,  // スタートしてから てきが うごきだすまで
+  drop:3,          // てきに ぶつかったとき おとす数
+  safeMs:2000,     // ぶつかったあと むてきの時間
+  spawnMs:2500,    // 「だんだん ふえる」：おかしが ふえる間隔（点対称の2か所に、2こずつ）
+  startRatio:0.4,  // 「だんだん ふえる」：さいしょに 出ている わりあい
+};
+const VS_COLOR = ['#ffb36b', '#7fd7ff'];
+const VS_STORE = 'halloween-3d-vs', LOOK2_STORE = 'halloween-3d-look2';
+let vsCfg = {stage:0, candy:'all', time:60};
+try { Object.assign(vsCfg, JSON.parse(localStorage.getItem(VS_STORE)) || {}); } catch (e) {}
+if (!VS_STAGES[vsCfg.stage]) vsCfg.stage = 0;
+let look2 = null;
+try { look2 = JSON.parse(localStorage.getItem(LOOK2_STORE)); } catch (e) {}
+let V = null, vsRaf = 0, vsCell = 32;
+
+// 2Pの見た目：1Pと体か目がちがうものを、持っているパーツからえらぶ
+function rollLook2(){
+  for (let n = 0; n < 20; n++){
+    look2 = randomLook();
+    if (look2.body !== look.body || look2.eye !== look.eye) break;
+  }
+  localStorage.setItem(LOOK2_STORE, JSON.stringify(look2));
+}
+function validLook2(){
+  if (!look2 || PARTS.some(p => look2[p.key] && !has(look2[p.key])) || !look2.body) rollLook2();
+}
+
+/* --- せってい画面 --- */
+function showVsSetup(){
+  validLook2();
+  showScreen('vsSetup');
+  paint($('vsPv1'), makePlayer(look), 64);
+  paint($('vsPv2'), makePlayer(look2), 64);
+  const st = $('vsStages'); st.innerHTML = '';
+  VS_STAGES.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.className = i === vsCfg.stage ? 'on' : '';
+    b.innerHTML = `${sceneImg(s.bg)}<span class="nm">${s.name}</span><span class="ds">${s.text}</span>`;
+    b.onclick = () => { vsCfg.stage = i; vsSaveCfg(); showVsSetup(); };
+    st.appendChild(b);
+  });
+  const seg = (id, key, list) => {
+    const box = $(id); box.innerHTML = '';
+    list.forEach(([v, label]) => {
+      const b = document.createElement('button');
+      b.className = vsCfg[key] === v ? 'on' : ''; b.textContent = label;
+      b.onclick = () => { vsCfg[key] = v; vsSaveCfg(); showVsSetup(); };
+      box.appendChild(b);
+    });
+  };
+  seg('vsCandy', 'candy', [['all', 'さいしょから ぜんぶ'], ['grow', 'だんだん ふえる']]);
+  seg('vsTime', 'time', [[45, '45びょう'], [60, '60びょう'], [90, '90びょう']]);
+}
+const vsSaveCfg = () => localStorage.setItem(VS_STORE, JSON.stringify(vsCfg));
+$('vsBtn').onclick = showVsSetup;
+$('vsBack').onclick = showSelect;
+$('vsRoll').onclick = () => { rollLook2(); showVsSetup(); };
+$('vsEdit').onclick = showCustom;
+$('vsGo').onclick = () => vsStart();
+
+/* --- ルール --- */
+const vsMirror = i => V.w*V.h - 1 - i;
+const vsIdx = (x, y) => y*V.w + x;
+const vsWall = (x, y) => x < 0 || y < 0 || x >= V.w || y >= V.h || V.tiles[vsIdx(x, y)] === 'wall';
+const vsBlockAt = (x, y) => V.blocks.find(b => b.x === x && b.y === y);
+const vsPlayerAt = (x, y) => V.players.find(p => p.x === x && p.y === y);
+const vsEnemyAt = (x, y) => V.enemies.find(e => e.x === x && e.y === y);
+const ent = (x, y, more) => ({x, y, fx:x, fy:y, t0:0, ...more});
+function vsMoveTo(o, x, y, now){ o.fx = o.x; o.fy = o.y; o.x = x; o.y = y; o.t0 = now; }
+
+function vsStart(now = performance.now()){
+  validLook2();
+  const def = VS_STAGES[vsCfg.stage], rows = def.map;
+  V = {stage:vsCfg.stage, mode:vsCfg.candy, w:rows[0].length, h:rows.length, tiles:[], spots:[],
+    players:[], enemies:[], blocks:[], candy:new Map(), fx:[], phase:'count', startAt:now + 3000, hud:[{}, {}], pausedAt:0};
+  rows.forEach((row, y) => [...row].forEach((ch, x) => {
+    const i = y*V.w + x;
+    V.tiles[i] = ch === '#' ? 'wall' : 'floor';
+    if (ch === '.') V.spots.push(i);
+    else if (ch === 'A') V.players[0] = ent(x, y, {no:0});
+    else if (ch === 'B') V.players[1] = ent(x, y, {no:1});
+    else if (ch === 'O') V.blocks.push(ent(x, y));
+    else if (ch === 'R') V.enemies.push(ent(x, y, {type:'chaser', dx:0, dy:0}));
+    else if ('HhVv'.includes(ch)) V.enemies.push(ent(x, y, {type:'bouncer', dx:{H:1, h:-1}[ch] || 0, dy:{V:1, v:-1}[ch] || 0}));
+  }));
+  V.players.forEach((p, k) => Object.assign(p, {score:0, safe:0, hold:null, img:makePlayer(k ? look2 : look)}));
+  V.enemies.forEach(e => { e.look = pick(ENEMY_KINDS); e.t0 = V.startAt + VS.enemyWait; });
+  V.endAt = V.startAt + vsCfg.time*1000;
+  V.max = V.spots.length;
+  if (V.mode === 'all') V.spots.forEach(i => vsAddCandy(i, now));
+  else {
+    // 点対称のペアで、さいしょの分をえらぶ
+    const pairs = V.spots.filter(i => i <= vsMirror(i)).sort(() => Math.random() - 0.5);
+    pairs.slice(0, Math.ceil(pairs.length * VS.startRatio)).forEach(i => { vsAddCandy(i, now); vsAddCandy(vsMirror(i), now); });
+    V.nextSpawn = V.startAt + VS.spawnMs;
+  }
+  showScreen('versus');
+  $('vsEnd').classList.add('hidden');
+  document.querySelectorAll('.vsSide .face').forEach(c => paint(c, V.players[+c.closest('.vsSide').dataset.p].img, 32));
+  VR.start(V);
+  cancelAnimationFrame(vsRaf);
+  vsLoop();
+}
+function vsAddCandy(i, now){ V.candy.set(i, {name:pick(spriteNames('おかし_')), t0:now}); }
+function vsStop(){ cancelAnimationFrame(vsRaf); vsRaf = 0; if (V) V.players.forEach(p => p.hold = null); }
+
+function vsStepPlayer(p, dir, now){
+  const [dx, dy] = DIRS[dir], nx = p.x + dx, ny = p.y + dy;
+  p.dir = dir; // 3D版：キャラの向き
+  if (vsWall(nx, ny) || vsPlayerAt(nx, ny)) return;
+  const b = vsBlockAt(nx, ny);
+  if (b){
+    const bx = nx + dx, by = ny + dy;
+    if (vsWall(bx, by) || vsBlockAt(bx, by) || vsPlayerAt(bx, by) || vsEnemyAt(bx, by) || V.candy.has(vsIdx(bx, by))) return;
+    vsMoveTo(b, bx, by, now);
+  }
+  // おしっぱなしなら、とぎれずに つぎの1マスへ
+  vsMoveTo(p, nx, ny, now - p.t0 < VS.stepMs * 1.5 ? p.t0 + VS.stepMs : now);
+  const i = vsIdx(nx, ny);
+  if (V.candy.has(i)){
+    V.candy.delete(i); p.score++;
+    V.fx.push({x:nx, y:ny, text:'+1', color:VS_COLOR[p.no], t0:now});
+  }
+}
+// てきは ms ごとに1マス（動けなくても、つぎは ms 後）
+function vsStepEnemy(e, now){
+  e.fx = e.x; e.fy = e.y; e.t0 = now;
+  e.ms = e.type === 'chaser' ? VS.chaserMs : VS.bouncerMs;
+  const go = (mx, my) => {
+    if ((!mx && !my) || vsWall(e.x + mx, e.y + my) || vsBlockAt(e.x + mx, e.y + my)) return false;
+    e.x += mx; e.y += my; e.dx = mx; e.dy = my; return true;
+  };
+  if (e.type === 'chaser'){
+    // むてきでない方の、近いプレイヤーを追う
+    const dist = p => Math.abs(p.x - e.x) + Math.abs(p.y - e.y) + (now < p.safe ? 100 : 0);
+    const tg = V.players.slice().sort((a, b) => dist(a) - dist(b))[0];
+    const ddx = tg.x - e.x, ddy = tg.y - e.y, hx = Math.sign(ddx), vy = Math.sign(ddy);
+    const order = Math.abs(ddx) >= Math.abs(ddy) ? [[hx, 0], [0, vy]] : [[0, vy], [hx, 0]];
+    order.some(([mx, my]) => go(mx, my));
+  } else if (!go(e.dx, e.dy) && !go(-e.dx, -e.dy)){ e.dx = -e.dx; e.dy = -e.dy; }
+}
+// てきに ぶつかったら、おかしを まわりに おとして、しばらく むてき
+function vsHit(p, now){
+  const n = Math.min(VS.drop, p.score);
+  p.score -= n; p.safe = now + VS.safeMs;
+  V.fx.push({x:p.x, y:p.y, text:n ? `-${n}` : 'いたっ', color:'#ff8a8a', t0:now});
+  const seen = new Set([vsIdx(p.x, p.y)]), queue = [[p.x, p.y]];
+  let left = n;
+  while (queue.length && left > 0){
+    const [x, y] = queue.shift();
+    for (const [dx, dy] of Object.values(DIRS)){
+      const nx = x + dx, ny = y + dy, i = vsIdx(nx, ny);
+      if (seen.has(i) || vsWall(nx, ny) || vsBlockAt(nx, ny)) continue;
+      seen.add(i); queue.push([nx, ny]);
+      if (left > 0 && !V.candy.has(i) && !vsPlayerAt(nx, ny)){ vsAddCandy(i, now); left--; }
+    }
+  }
+}
+function vsSpawn(now){
+  if (V.candy.size >= V.max) return;
+  const empty = i => !V.candy.has(i) && !vsPlayerAt(i % V.w, Math.floor(i / V.w)) && !vsBlockAt(i % V.w, Math.floor(i / V.w));
+  const list = V.spots.filter(i => i <= vsMirror(i) && empty(i) && empty(vsMirror(i)));
+  if (!list.length) return;
+  const i = pick(list);
+  vsAddCandy(i, now); vsAddCandy(vsMirror(i), now);
+}
+function vsTick(now){
+  if (V.phase === 'count' && now >= V.startAt) V.phase = 'play';
+  if (V.phase !== 'play') return;
+  V.players.forEach(p => { if (p.hold && now - p.t0 >= VS.stepMs) vsStepPlayer(p, p.hold, now); });
+  V.enemies.forEach(e => { if (now - e.t0 >= (e.ms || 0) && now >= V.startAt + VS.enemyWait) vsStepEnemy(e, now); });
+  V.players.forEach(p => { if (now >= p.safe && vsEnemyAt(p.x, p.y)) vsHit(p, now); });
+  if (V.mode === 'grow' && now >= V.nextSpawn){ vsSpawn(now); V.nextSpawn += VS.spawnMs; }
+  if (now >= V.endAt || (V.mode === 'all' && V.candy.size === 0)) vsFinish();
+}
+function vsFinish(){
+  V.phase = 'end';
+  V.players.forEach(p => p.hold = null);
+  const [a, b] = V.players.map(p => p.score);
+  const end = $('vsEnd');
+  end.innerHTML = `<button class="main" id="vsAgain">もういちど</button><button id="vsToSetup">ステージを かえる</button><button id="vsQuit">おわる</button>`;
+  end.classList.remove('hidden');
+  $('vsAgain').onclick = () => vsStart();
+  $('vsToSetup').onclick = showVsSetup;
+  $('vsQuit').onclick = showSelect;
+  V.result = a === b ? ['ひきわけ', 'ひきわけ'] : a > b ? ['かち！', 'まけ…'] : ['まけ…', 'かち！'];
+}
+function vsPause(){
+  if (!V || V.phase === 'end') return;
+  if (V.phase === 'pause') return vsResume();
+  V.prevPhase = V.phase; V.phase = 'pause'; V.pausedAt = performance.now();
+  V.players.forEach(p => p.hold = null);
+  const end = $('vsEnd');
+  end.innerHTML = `<button class="main" id="vsGoOn">つづける</button><button id="vsAgain">さいしょから</button><button id="vsQuit">おわる</button>`;
+  end.classList.remove('hidden');
+  $('vsGoOn').onclick = vsResume;
+  $('vsAgain').onclick = () => vsStart();
+  $('vsQuit').onclick = showSelect;
+}
+// とめていた時間のぶん、時計を ずらす
+function vsResume(){
+  const dt = performance.now() - V.pausedAt;
+  ['startAt', 'endAt', 'nextSpawn'].forEach(k => { if (V[k]) V[k] += dt; });
+  [...V.players, ...V.enemies, ...V.blocks].forEach(o => { o.t0 += dt; });
+  V.players.forEach(p => { if (p.safe) p.safe += dt; });
+  V.candy.forEach(c => c.t0 += dt); V.fx.forEach(f => f.t0 += dt);
+  V.phase = V.prevPhase;
+  $('vsEnd').classList.add('hidden');
+}
+
+/* --- 操作：パッドは、指をのせた場所の向きに すすむ（はなすと とまる。指をすべらせて 向きをかえられる） --- */
+const VS_FLIP = {up:'down', down:'up', left:'right', right:'left'};
+document.querySelectorAll('.vsPad').forEach(pad => {
+  const no = +pad.closest('.vsSide').dataset.p;
+  const set = dir => {
+    if (V && (V.phase === 'play' || V.phase === 'count')) V.players[no].hold = dir;
+    // 2Pのパッドは さかさまなので、画面の下むき＝2Pから見た ▲
+    const shown = dir && no ? VS_FLIP[dir] : dir;
+    pad.querySelectorAll('i').forEach(el => el.classList.toggle('on', el.className.split(' ')[0] === {up:'u', down:'d', left:'l', right:'r'}[shown]));
+  };
   const read = e => {
-    const r = pad.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    const r = pad.getBoundingClientRect(), dx = e.clientX - (r.left + r.width/2), dy = e.clientY - (r.top + r.height/2);
     if (Math.hypot(dx, dy) < 14) return set(null);
     set(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
   };
   let id = null;
   pad.addEventListener('pointerdown', e => { e.preventDefault(); id = e.pointerId; try { pad.setPointerCapture(id); } catch (err) {} read(e); });
   pad.addEventListener('pointermove', e => { if (e.pointerId === id) read(e); });
-  const off = e => { if (e.pointerId === id) { id = null; set(null); } };
+  const off = e => { if (e.pointerId === id){ id = null; set(null); } };
   pad.addEventListener('pointerup', off); pad.addEventListener('pointercancel', off);
 });
-const setPads = d => pads.forEach(f => f(d));
-// ダブルタップ・ピンチで画面が拡大されないようにする（iPhoneのSafariは user-scalable=no を無視するため）
-//   指を置いたとき：ボタン・リンク・メニュー以外は、ブラウザの動き（拡大・スクロール）を止める
-//   すばやく2回タップしたとき：2回目の「拡大」を止める（ボタンの2回目の押しは無視される）
-(() => {
-  let last = 0;
-  document.addEventListener('touchstart', e => { if (!e.target.closest('button, a, .card')) e.preventDefault(); }, { passive: false });
-  document.addEventListener('touchend', e => { if (e.timeStamp - last < 350) e.preventDefault(); last = e.timeStamp; }, { passive: false });
-  document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
-  ['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
-})();
-const KEYS = { ArrowUp: [0, 'up'], ArrowDown: [0, 'down'], ArrowLeft: [0, 'left'], ArrowRight: [0, 'right'], w: [1, 'up'], s: [1, 'down'], a: [1, 'left'], d: [1, 'right'] };
+document.querySelectorAll('.vsSide .pause').forEach(b => b.onclick = vsPause);
+// PCで ためすとき：1P＝矢印キー／2P＝WASD（どちらも画面の向きのまま）
+const VS_KEYS = {ArrowUp:[0, 'up'], ArrowDown:[0, 'down'], ArrowLeft:[0, 'left'], ArrowRight:[0, 'right'],
+  w:[1, 'up'], s:[1, 'down'], a:[1, 'left'], d:[1, 'right']};
 addEventListener('keydown', e => {
-  const k = KEYS[e.key], V = VSRules.V;
-  if (!k || !V) return;
+  const k = VS_KEYS[e.key];
+  if (!k || !V || $('versus').classList.contains('hidden')) return;
   e.preventDefault();
   if (V.phase === 'play' || V.phase === 'count') V.players[k[0]].hold = k[1];
 });
-addEventListener('keyup', e => { const k = KEYS[e.key], V = VSRules.V; if (k && V && V.players[k[0]].hold === k[1]) V.players[k[0]].hold = null; });
+addEventListener('keyup', e => {
+  const k = VS_KEYS[e.key];
+  if (k && V && V.players[k[0]].hold === k[1]) V.players[k[0]].hold = null;
+});
+// たいせん中は、ダブルタップ・ピンチで画面が拡大されないようにする（iPhoneのSafariは user-scalable=no を無視するため）
+//   指を置いたとき：ボタン以外は、ブラウザの動き（拡大・スクロール）を止める
+//   すばやく2回タップしたとき：2回目の「拡大」を止める（ボタンの2回目の押しは無視される）
+(() => {
+  const on = () => !$('versus').classList.contains('hidden');
+  let last = 0;
+  addEventListener('touchstart', e => { if (on() && !e.target.closest('button')) e.preventDefault(); }, {passive:false});
+  addEventListener('touchend', e => { if (on() && e.timeStamp - last < 350) e.preventDefault(); last = e.timeStamp; }, {passive:false});
+  addEventListener('dblclick', e => { if (on()) e.preventDefault(); }, {passive:false});
+  ['gesturestart', 'gesturechange'].forEach(t => addEventListener(t, e => { if (on()) e.preventDefault(); }, {passive:false}));
+})();
 
-/* ---------- 上下の表示 ---------- */
-const hud = { last: [{}, {}] };
-function drawHud(now) {
-  const V = VSRules.V; if (!V || V.phase === 'setup') return;
+/* --- 描画 --- */
+// 3D版：たいせんの盤面は ページの下の VR（three.js）が描く
+function vsFit(){ VR.resize(); }
+function vsLoop(){
+  const now = performance.now();
+  vsTick(now);
+  vsDraw(now);
+  vsHud(now);
+  if (V.phase !== 'end' || now - V.endShown < 1000) vsRaf = requestAnimationFrame(vsLoop);
+  if (V.phase === 'end' && !V.endShown) V.endShown = now;
+}
+function vsHud(now){
   const t = V.phase === 'pause' ? V.pausedAt : now;
-  const sec = Math.max(0, Math.min(V.time, Math.ceil((V.endAt - t) / 1000)));
-  document.querySelectorAll('.side').forEach(side => {
+  const sec = Math.max(0, Math.min(vsCfg.time, Math.ceil((V.endAt - t) / 1000)));
+  document.querySelectorAll('.vsSide').forEach(side => {
     const no = +side.dataset.p, p = V.players[no], o = V.players[1 - no];
     let msg = '';
     if (V.phase === 'count') msg = String(Math.ceil((V.startAt - t) / 1000));
@@ -385,109 +1506,407 @@ function drawHud(now) {
     else if (V.phase === 'pause') msg = 'ていし ちゅう';
     else if (t - V.startAt < 800) msg = 'スタート！';
     else if (t < p.safe) msg = 'ぶつかった！';
-    const h = { n: p.score, op: o.score, sec, msg }, last = hud.last[no];
+    const h = {n:p.score, op:o.score, sec, msg};
+    const last = V.hud[no];
     if (last.n !== h.n) side.querySelector('.n').innerHTML = `${h.n}<small>こ</small>`;
     if (last.op !== h.op) side.querySelector('.op').textContent = `あいて ${h.op}こ`;
-    if (last.sec !== h.sec) { const el = side.querySelector('.t'); el.textContent = `のこり ${h.sec}びょう`; el.classList.toggle('hurry', h.sec <= 10); }
-    if (last.msg !== h.msg) { const el = side.querySelector('.msg'); el.textContent = h.msg; el.classList.toggle('big', V.phase === 'count' || V.phase === 'end'); }
-    hud.last[no] = h;
+    if (last.sec !== h.sec){ const el = side.querySelector('.t'); el.textContent = `のこり ${h.sec}びょう`; el.classList.toggle('hurry', h.sec <= 10); }
+    if (last.msg !== h.msg){ const el = side.querySelector('.msg'); el.textContent = h.msg; el.classList.toggle('big', V.phase === 'count' || V.phase === 'end'); }
+    V.hud[no] = h;
   });
 }
+function vsDraw(now){ VR.frame(now); }
 
-/* ---------- 毎コマの描画 ---------- */
-let wasEnd = false, perfN = 0, perfMs = 0, perfT = performance.now();
-function frame() {
-  requestAnimationFrame(frame);
-  const V = VSRules.V; if (!V || !chars) return;
-  const t0 = performance.now();
-  if (V.phase !== 'setup') VSRules.tick(t0);
-  if (V.phase === 'end' && !wasEnd) {
-    setPads(null);
-    setTimeout(() => showCard(`<h2>${V.players[0].score} たい ${V.players[1].score}</h2><p>${V.result[0] === 'ひきわけ' ? 'ひきわけ！' : (V.result[0] === 'かち！' ? '1P（した）の かち！' : '2P（うえ）の かち！')}</p>
-      <button class="go" id="again">もういちど</button><button class="sub" id="toSetup">ステージを かえる</button>`, { again: begin, toSetup: showSetup }), 900);
-  }
-  wasEnd = V.phase === 'end';
-  const t = V.phase === 'pause' ? V.pausedAt : t0, sec = t / 1000;
-  const k = (o, ms) => clamp01((t - o.t0) / ms);
-  const place = (obj, o, ms, hop) => {
-    const q = k(o, ms), e = ease(q);
-    const [x, z] = at(o.fx + (o.x - o.fx) * e, o.fy + (o.y - o.fy) * e, V);
-    obj.position.set(x, 0, z);
-    return (o.fx !== o.x || o.fy !== o.y) ? Math.sin(Math.PI * q) * hop : 0;
-  };
-  const turn = (ud, want) => { let d = want - ud.face; d = Math.atan2(Math.sin(d), Math.cos(d)); ud.face += d * 0.25; ud.yaw.rotation.y = ud.face; };
+// 3Dの用意ができたら（ページの下の module から）よばれる
+window.gameBoot = () => { $('coinPic').src = $('sCoinPic').src = ART.coinURL(); showSelect(); };
 
-  // できごと（おかしを とった・ぶつかった）
-  for (const ev of V.events) {
-    if (ev.type === 'get') pulse(ev.i, COLOR[ev.no], V);
-    if (ev.type === 'hit') chars.players[ev.no].userData.hitAt = t;
-  }
-  V.events.length = 0;
+</script>
+<!-- ===== 3Dの描画（three.js） ===== -->
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
-  // プレイヤー
-  V.players.forEach((p, n) => {
-    const o = chars.players[n], ud = o.userData, inner = ud.model.userData.inner;
-    const hop = place(o, p, VS.stepMs, 0.16);
-    turn(ud, faceOf(p.dir));
-    o.position.y = 0.05 + hop + Math.sin(sec * 2.4 + n) * 0.03;
-    const q = k(p, VS.stepMs), sq = q < 1 && (p.fx !== p.x || p.fy !== p.y) ? 1 + Math.sin(Math.PI * q) * 0.08 : 1 + Math.sin(sec * 2.4 + n) * 0.02;
-    inner.scale.set(0.52 / Math.sqrt(sq), 0.52 * sq, 0.52 / Math.sqrt(sq));
-    const since = ud.hitAt != null ? (t - ud.hitAt) / 1000 : 9;
-    inner.position.x = since < 0.5 ? Math.sin(since * 40) * 0.06 * (1 - since / 0.5) : 0;
-    o.visible = !(t < p.safe && Math.floor(t / 120) % 2);
-    ud.model.userData.arms.forEach((a, i) => a.position.y = ud.model.userData.armY + Math.sin(sec * 3.6 + i * Math.PI) * 0.06);
-    if (V.phase === 'end' && V.result[n] === 'かち！') { o.position.y += Math.abs(Math.sin(sec * 6)) * 0.3; }
-    chars.rings[n].position.x = o.position.x; chars.rings[n].position.z = o.position.z;
-  });
-  // てき
-  V.enemies.forEach((e, n) => {
-    const o = chars.enemies[n], ud = o.userData;
-    const hop = place(o, e, e.ms || VS.chaserMs, 0.1);
-    if (e.dx || e.dy) turn(ud, faceOf(e.dx > 0 ? 'right' : e.dx < 0 ? 'left' : e.dy > 0 ? 'down' : 'up'));
-    o.position.y = 0.02 + hop + Math.abs(Math.sin(sec * 3 + n)) * 0.03;
-    ud.model.userData.arms[0].position.y = ud.model.userData.armY + Math.sin(sec * 5 + n) * 0.05;
-  });
-  // かぼちゃ
-  V.blocks.forEach((b, n) => place(chars.blocks[n], b, VS.stepMs, 0));
-  // おかし：出てきたら ぽんっ、とられたら ふわっと消える
-  V.candy.forEach((c, i) => {
-    let s = chars.candy.get(i);
-    if (s && (s.gone || s.c !== c)) { scene.remove(s.obj); s = null; }
-    if (!s) { s = { obj: candyObj(c.kind), c }; chars.candy.set(i, s); }
-    const [x, z] = at(i % V.w, Math.floor(i / V.w), V), q = clamp01((t - c.t0) / 300);
-    if (c.from && q < 1) {
-      const [fx, fz] = at(c.from[0], c.from[1], V);
-      s.obj.position.set(fx + (x - fx) * q, Math.sin(Math.PI * q) * 0.8, fz + (z - fz) * q);
-    } else s.obj.position.set(x, Math.sin(sec * 2 + i) * 0.04, z);
-    s.obj.scale.setScalar(V.phase === 'setup' ? 1 : ease(clamp01((t - c.t0) / 220)) || 0.001);
-    s.obj.rotation.y = isTop() ? sec * 0.8 + i : 0;
-    if (!isTop()) s.obj.userData.inner.rotation.y = Math.sin(sec * 1.3 + i) * 0.5;
-  });
-  chars.candy.forEach((s, i) => {
-    if (V.candy.has(i) && V.candy.get(i) === s.c) return;
-    if (!s.gone) s.gone = t;
-    const q = (t - s.gone) / 300;
-    if (q >= 1) { scene.remove(s.obj); chars.candy.delete(i); return; }
-    s.obj.scale.setScalar(1 + q * 0.5); s.obj.position.y = q * 0.6;
-  });
-  // わっか
-  chars.fx = chars.fx.filter(f => {
-    const q = (t0 - f.t0) / 450;
-    if (q >= 1) { scene.remove(f.obj); return false; }
-    f.obj.scale.setScalar(1 + q * 1.6); f.obj.material.opacity = 1 - q;
-    return true;
-  });
+/* ===== 3Dの絵（common/art.js・common/world.js を使う） ===== */
+const A = buildArt(THREE, { RoundedBoxGeometry, DecalGeometry, mergeVertices });
+const W = buildWorld(THREE, A);
+// クリスマス・お正月の場所では、しかけと出口を専用の見た目にし、敵にぼうし（はちまき）をかぶせる（ルールは同じ）
+const THEME = { ゆきのまち: 'クリスマス', おかしのいえ: 'クリスマス', サンタのこうじょう: 'クリスマス', じんじゃ: 'おしょうがつ' };
+const ease = t => 1 - Math.pow(1 - t, 3);
+const clamp01 = t => Math.min(1, Math.max(0, t));
+const disposeTree = obj => obj.traverse(o => { if (o.geometry) o.geometry.dispose(); });
 
-  renderer.render(scene, camera);
-  drawHud(t0);
-  // なめらかさの表示
-  perfN++; perfMs += performance.now() - t0;
-  if (t0 - perfT > 500) { $('badge').textContent = `${CAMS[cfg.cam]}・${Math.round(perfN * 1000 / (t0 - perfT))}コマ/秒・1コマ ${(perfMs / perfN).toFixed(1)}ms`; perfN = 0; perfMs = 0; perfT = t0; }
+/* ---------- 盤面の描画（1人用・たいせん で1つを使いまわす） ---------- */
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.NeutralToneMapping;
+const envTex = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+function newScene(bg) {
+  const s = new THREE.Scene(); s.background = bg; s.environment = envTex; s.environmentIntensity = 0.35; return s;
 }
+function mountTo(el) { if (renderer.domElement.parentNode !== el) el.appendChild(renderer.domElement); }
+function sizeTo(el) { const w = el.clientWidth, h = el.clientHeight; if (w && h) renderer.setSize(w, h, false); return [w, h]; }
 
-preview();
-showSetup();
-frame();
+/* ---------- 小さな絵（カスタム・ショップ・ボタン用）：3Dモデルを撮って canvas にする ---------- */
+const shot = (() => {
+  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  r.setPixelRatio(1); r.toneMapping = THREE.NeutralToneMapping;
+  const scene = new THREE.Scene();
+  scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.4;
+  scene.add(new THREE.HemisphereLight('#fff6ee', '#6a5a9a', 1.3));
+  const key = new THREE.DirectionalLight('#fff0dc', 2.2); key.position.set(2, 5, 6); scene.add(key);
+  const cam = new THREE.PerspectiveCamera(24, 1, 0.05, 200);
+  // obj をちょうど入るように撮る（view：カメラの向き）
+  function fitShot(obj, w, h, view = [0, 0.18, 1], pad = 1.12) {
+    scene.add(obj); r.setSize(w, h, false); cam.aspect = w / h;
+    obj.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(obj), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
+    const dir = new THREE.Vector3(...view).normalize(), tn = Math.tan(cam.fov * Math.PI / 360);
+    const d = Math.max(sz.y / 2 / tn, sz.x / 2 / (tn * cam.aspect)) * pad + sz.z / 2;
+    cam.position.copy(c).addScaledVector(dir, d); cam.lookAt(c); cam.updateProjectionMatrix();
+    r.render(scene, cam);
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').drawImage(r.domElement, 0, 0);
+    scene.remove(obj); disposeTree(obj);
+    return cv;
+  }
+  // 場所の見本（ショップ・たいせんのステージボタン）：小さな盤面＋景色を、ゲームと同じ向きで撮る
+  function placeShot(place, w, h) {
+    const rows = ['#########', '#  #   .#', '# . ## ##', '##      #', '#########'];
+    const lv = { w: 9, h: rows.length, tiles: rows.join('').split('').map(c => c === '#' ? 'wall' : 'floor') };
+    const P = W.PLACES[place] || W.PLACES.まち;
+    const s = new THREE.Scene(); s.background = P.indoor ? new THREE.Color(P.indoor) : W.sky(place);
+    s.environment = scene.environment; s.environmentIntensity = 0.35;
+    W.lights(s, lv, place, false);
+    s.add(W.stage(lv, place), W.scenery(lv, place));
+    r.setSize(w, h, false);
+    const c2 = new THREE.PerspectiveCamera(34, w / h, 0.1, 100);
+    c2.position.set(0, 4.6, 6.2); c2.lookAt(0, 1.4, -2.2);
+    r.shadowMap.enabled = true;
+    r.render(s, c2);
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').drawImage(r.domElement, 0, 0);
+    disposeTree(s);
+    return cv;
+  }
+  return { fitShot, placeShot };
+})();
+const artCache = {};
+const lookKey = lk => [lk.body, lk.eye, lk.mouth, lk.head, lk.hand].join('|');
+window.ART = {
+  player(lk) { const k = 'p' + lookKey(lk); return artCache[k] ||= shot.fitShot(A.ghost(lk), 256, 256, [0, 0.12, 1], 1.08); },
+  item(name) {
+    const k = 'i' + name;
+    if (artCache[k]) return artCache[k];
+    let obj;
+    if (name.startsWith('あいぼう_')) obj = A.buddy(name);
+    else if (name.startsWith('おかし_')) obj = new THREE.Group().add(A.candyShape(A.bare(name)));
+    else obj = A.accessory(name);
+    return artCache[k] = shot.fitShot(obj, 256, 256, [0, 0.15, 1], 1.15);
+  },
+  itemURL(name) { return artCache['u' + name] ||= this.item(name).toDataURL(); },
+  // カスタム・ショップの選択肢の絵
+  option(key, name, lk) {
+    if (key === 'buddy' || (key === 'hand' && name)) return this.item(name);
+    const p = this.player({ ...lk, [key]: name });
+    if (key !== 'eye' && key !== 'mouth') return p;
+    const k = 'f' + lookKey({ ...lk, [key]: name });
+    if (artCache[k]) return artCache[k];
+    const c = document.createElement('canvas'); c.width = c.height = 256; // 顔のまわりを切りぬいて大きく
+    c.getContext('2d').drawImage(p, 128 - 66, 112 - 66, 132, 132, 0, 0, 256, 256);
+    return artCache[k] = c;
+  },
+  coinURL() { return artCache.coin ||= shot.fitShot(A.coin(), 128, 128, [0, 0.05, 1], 1.02).toDataURL(); },
+  sceneURL(place) { return artCache['s' + place] ||= shot.placeShot(place, 384, 160).toDataURL('image/jpeg', 0.85); },
+};
+
+/* ---------- 1人用の盤面 ---------- */
+const ANIM = 170, UP = new THREE.Vector3(0, 1, 0);
+const R3 = {
+  active: false,
+  start(lv, s) {
+    const place = LEVELS[cur].bg, theme = THEME[place], P = W.PLACES[place] || W.PLACES.まち;
+    if (this.scene) disposeTree(this.scene);
+    const scene = this.scene = newScene(P.indoor ? new THREE.Color(P.indoor) : W.sky(place));
+    W.lights(scene, lv, place, false);
+    scene.add(W.stage(lv, place), W.scenery(lv, place));
+    this.lv = lv; this.theme = theme;
+    const pos = i => [i % lv.w - (lv.w - 1) / 2, Math.floor(i / lv.w) - (lv.h - 1) / 2];
+    const put = (o, i, y = 0) => { const [x, z] = pos(i); o.position.set(x, y, z); scene.add(o); return o; };
+    this.door = null; this.warps = []; this.webs = new Map(); this.lit = new Map();
+    lv.tiles.forEach((t, i) => {
+      if (t === 'exit') this.door = put(A.exitDoor(theme), i);
+      if (t === 'warp') this.warps.push(put(A.warp(lv.warpNo[i] || 1, theme), i));
+      if (t === 'web') this.webs.set(i, { a: put(A.web(theme, false), i), b: put(A.web(theme, true), i) });
+      if (t !== 'wall') {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.96), new THREE.MeshBasicMaterial({ color: '#ffe27a', transparent: true, opacity: 0.28, depthWrite: false }));
+        m.rotation.x = -Math.PI / 2; m.visible = false; this.lit.set(i, put(m, i, 0.012));
+      }
+    });
+    this.doorF = exitOpen(s) ? 1 : 0;
+    this.candies = new Map();
+    s.candy.forEach((i, k) => this.candies.set(i, { obj: put(A.candy(A.bare(candyLook[i] || 'おかし_クッキー')), i), gone: null, phase: k * 1.7 }));
+    this.charms = new Map();
+    s.charms.forEach(i => this.charms.set(i, put(A.charm(theme), i)));
+    this.blocks = s.blocks.map(b => { const o = A.block(b.type, theme); scene.add(o); return o; });
+    this.enemies = s.enemies.map((e, k) => {
+      const o = A.enemy(enemyLook[k] || 'どくろ', ENEMY_COLOR[e.type], theme); scene.add(o);
+      let arrow = null;
+      if (e.type === 'bouncer') { arrow = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.2, 3), A.felt('#ffffff')); arrow.castShadow = true; scene.add(arrow); }
+      return { obj: o, arrow, color: ENEMY_COLOR[e.type], shown: null };
+    });
+    this.player = { obj: A.ghost(look), face: 0, faceTo: 0 };
+    scene.add(this.player.obj);
+    this.buddy = look.buddy ? A.buddy(look.buddy) : null;
+    if (this.buddy) { this.buddy.scale.setScalar(0.55); scene.add(this.buddy); this.buddyPos = null; }
+    this.powerRing = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.04, 8, 40), new THREE.MeshBasicMaterial({ color: '#ff9ad5', transparent: true, opacity: 0.9 }));
+    this.powerRing.rotation.x = Math.PI / 2; scene.add(this.powerRing);
+    this.camera ||= new THREE.PerspectiveCamera(34, 1, 0.1, 100);
+    this.s = s; this.prev = null; this.t0 = 0;
+    this.setActive(true);
+    this.resize();
+  },
+  show(s, prev) {
+    const now = performance.now();
+    this.s = s; this.prev = prev; this.t0 = now;
+    const P = this.player;
+    if (prev) { const dx = s.px - prev.px; P.faceTo = dx > 0 ? 0.7 : dx < 0 ? -0.7 : Math.abs(s.py - prev.py) > 0 ? 0 : P.faceTo; }
+    for (const [i, c] of this.candies) {
+      const has = s.candy.includes(i);
+      if (has) { c.gone = null; c.obj.visible = true; }
+      else if (prev && prev.candy.includes(i)) c.gone = now;
+      else { c.gone = -1; c.obj.visible = false; }
+    }
+    if (!prev) { this.doorF = exitOpen(s) ? 1 : 0; this.buddyPos = null; }
+  },
+  setActive(on) {
+    this.active = on;
+    if (on) { mountTo($('board3d')); if (!this.raf) this.loop(); }
+  },
+  loop() {
+    this.raf = requestAnimationFrame(() => { this.raf = 0; if (!this.active) return; this.frame(); this.loop(); });
+  },
+  resize() {
+    if (!this.scene) return;
+    const el = $('board3d'), [w, h] = sizeTo(el); if (!w || !h) return;
+    const { camera, lv } = this;
+    camera.aspect = w / h; camera.clearViewOffset();
+    camera.fov = w / h < 0.75 ? 36 : 30;
+    const p = 54 * Math.PI / 180, dir = new THREE.Vector3(0, Math.sin(p), Math.cos(p)), target = new THREE.Vector3(0, 0.15, 0.1);
+    const pts = [];
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const y of [0, 0.66]) pts.push(new THREE.Vector3(sx * (lv.w / 2 + 0.1), y, sz * (lv.h / 2 + 0.1)));
+    let d = 14, miny = -1, maxy = 1;
+    for (let it = 0; it < 8; it++) {
+      camera.position.copy(target).addScaledVector(dir, d); camera.lookAt(target);
+      camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+      let mx = 0; miny = 9; maxy = -9;
+      for (const v of pts) { const q = v.clone().project(camera); mx = Math.max(mx, Math.abs(q.x)); miny = Math.min(miny, q.y); maxy = Math.max(maxy, q.y); }
+      d *= Math.max(mx / 0.97, (maxy - miny) / 2 / 0.92);
+    }
+    const shift = -0.98 - miny; // 盤面を下によせて、上に景色を見せる
+    camera.setViewOffset(w, h, 0, shift * h / 2, w, h);
+  },
+  frame() {
+    const t0 = performance.now(), sec = t0 / 1000, { lv, s, prev } = this;
+    if (!s) return;
+    const k = Math.min(1, (t0 - this.t0) / ANIM), e = ease(k);
+    const place = (obj, fx, fy, tx, ty, hop) => {
+      const far = Math.abs(fx - tx) + Math.abs(fy - ty) > 1; // ワープ等は しゅんかん移動
+      const x = far ? tx : fx + (tx - fx) * e, y = far ? ty : fy + (ty - fy) * e;
+      obj.position.set(x - (lv.w - 1) / 2, 0, y - (lv.h - 1) / 2);
+      return hop * Math.sin(Math.PI * k) * (fx !== tx || fy !== ty ? 1 : 0);
+    };
+    // プレイヤー
+    const P = this.player, g = P.obj, gi = g.userData.inner;
+    const [fx, fy] = prev ? [prev.px, prev.py] : [s.px, s.py];
+    const hop = place(g, fx, fy, s.px, s.py, 0.22);
+    P.face += (P.faceTo - P.face) * 0.18;
+    let bob = Math.sin(sec * 2.4) * 0.05, rot = P.face, sq = 1 + Math.sin(sec * 2.4) * 0.02;
+    if (k < 1) sq = 1 + Math.sin(Math.PI * k) * 0.1 - (k > 0.8 ? (1 - k) * 0.3 : 0);
+    const after = (t0 - this.t0 - ANIM) / 1000;
+    if (s.status === 'win' && after > 0) { rot += Math.min(1, after / 0.6) * Math.PI * 2; bob += Math.sin(Math.min(1, after / 0.6) * Math.PI) * 0.5; }
+    if (s.status === 'caught' && after > 0) { gi.position.x = Math.sin(after * 40) * 0.05 * Math.max(0, 1 - after / 0.6); sq = 0.85; } else gi.position.x = 0;
+    g.position.y = 0.2 + bob + hop; g.rotation.y = rot;
+    gi.scale.set(0.52 / Math.sqrt(sq), 0.52 * sq, 0.52 / Math.sqrt(sq));
+    g.userData.arms.forEach((a, i) => a.position.y = g.userData.armY + Math.sin(sec * 3.6 + i * Math.PI) * 0.06);
+    // あいぼう：少しおくれて ついてくる
+    if (this.buddy) {
+      const want = new THREE.Vector3(g.position.x - 0.42, 0, g.position.z - 0.25);
+      if (!this.buddyPos) this.buddyPos = want.clone();
+      this.buddyPos.lerp(want, 0.12);
+      this.buddy.position.set(this.buddyPos.x, (this.buddy.userData.fly ? 0.55 : 0.35) + Math.sin(sec * 3 + 1) * 0.06, this.buddyPos.z);
+      this.buddy.rotation.y = P.face;
+    }
+    // おまもり中：ピンクのわっか
+    this.powerRing.visible = s.power > 0;
+    if (s.power > 0) { this.powerRing.position.set(g.position.x, 0.05, g.position.z); this.powerRing.scale.setScalar(1 + Math.sin(sec * 6) * 0.06); }
+    // 敵：おまもり中は うすい青むらさき（のこり2手から ちかちか）
+    const scared = s.power > 0, blink = scared && s.power <= 2 && Math.floor(t0 / 200) % 2;
+    s.enemies.forEach((en, i) => {
+      const E = this.enemies[i], o = E.obj, pe = prev ? prev.enemies[i] : en;
+      const h = place(o, pe.x, pe.y, en.x, en.y, 0.14);
+      o.position.y = 0.02 + h + Math.abs(Math.sin(sec * 3 + i)) * 0.03;
+      const want = en.dx > 0 ? 0.6 : en.dx < 0 ? -0.6 : 0;
+      o.rotation.y += (want - o.rotation.y) * 0.15;
+      o.userData.arms.forEach(a => a.position.y = o.userData.armY + Math.sin(sec * 5 + i) * 0.05);
+      const col = scared ? '弱' : E.color;
+      if (E.shown !== col) { o.userData.setColor(col); E.shown = col; }
+      o.visible = !blink;
+      if (E.arrow) { // すすむ向きの矢印
+        E.arrow.position.set(o.position.x + en.dx * 0.42, 0.12, o.position.z + en.dy * 0.42);
+        if (en.dx || en.dy) E.arrow.quaternion.setFromUnitVectors(UP, new THREE.Vector3(en.dx, 0, en.dy).normalize());
+        E.arrow.visible = !blink;
+      }
+    });
+    // おせるブロック
+    s.blocks.forEach((b, i) => { const pb = prev ? prev.blocks[i] : b; place(this.blocks[i], pb.x, pb.y, b.x, b.y, 0); });
+    // ランタンの あかり
+    const lit = litCells(lv, s);
+    for (const [i, m] of this.lit) m.visible = lit.has(i);
+    // クモの巣
+    for (const [i, w] of this.webs) { const webbed = s.webbed.includes(i); w.a.visible = !webbed; w.b.visible = webbed; }
+    // おかし
+    for (const [, c] of this.candies) {
+      if (c.gone === -1) continue;
+      const inner = c.obj.userData.inner;
+      if (c.gone) {
+        const q = (t0 - c.gone) / 300;
+        if (q >= 1) { c.obj.visible = false; continue; }
+        c.obj.scale.setScalar(1 + q * 0.6); c.obj.position.y = q * 0.5; inner.rotation.y = q * 6;
+      } else { c.obj.scale.setScalar(1); c.obj.position.y = Math.sin(sec * 2 + c.phase) * 0.04; inner.rotation.y = Math.sin(sec * 1.3 + c.phase) * 0.5; }
+    }
+    // おまもり
+    for (const [i, o] of this.charms) { o.visible = s.charms.includes(i); o.rotation.y = sec * 1.5; o.position.y = Math.sin(sec * 2 + i) * 0.05; }
+    // 出口
+    if (this.door) {
+      const want = exitOpen(s) ? 1 : 0;
+      this.doorF += Math.sign(want - this.doorF) * Math.min(Math.abs(want - this.doorF), 0.035);
+      this.door.userData.setOpen(ease(this.doorF));
+    }
+    renderer.render(this.scene, this.camera);
+  },
+};
+
+/* ---------- たいせん の盤面（真上から） ---------- */
+const FACE_TOP = { down: 0, right: Math.PI / 2, up: Math.PI, left: -Math.PI / 2 };
+function wrapChar(model) { // 向き（y回転）→ うしろに たおす（顔がカメラを向く）→ モデル
+  const root = new THREE.Group(), yaw = new THREE.Group(), tilt = new THREE.Group();
+  tilt.rotation.x = -0.85; tilt.add(model); yaw.add(tilt); root.add(yaw);
+  root.userData = { yaw, model, face: 0 };
+  return root;
+}
+const VR = {
+  active: false,
+  start(V) {
+    const place = VS_STAGES[V.stage].bg, P = W.PLACES[place] || W.PLACES.まち;
+    if (this.scene) disposeTree(this.scene);
+    const scene = this.scene = newScene(new THREE.Color(P.ground));
+    W.lights(scene, V, place, true);
+    scene.add(W.stage(V, place, { low: true }), W.border(V, place));
+    this.V = V;
+    this.players = V.players.map((p, k) => {
+      const o = wrapChar(A.ghost(k ? look2 : look)); o.userData.face = k ? Math.PI : 0; scene.add(o);
+      const ring = new THREE.Group();
+      const t = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.05, 10, 40), new THREE.MeshBasicMaterial({ color: VS_COLOR[k] })); t.rotation.x = Math.PI / 2; ring.add(t);
+      const dsk = new THREE.Mesh(new THREE.CircleGeometry(0.36, 40), new THREE.MeshBasicMaterial({ color: VS_COLOR[k], transparent: true, opacity: 0.25 })); dsk.rotation.x = -Math.PI / 2; ring.add(dsk);
+      ring.position.y = 0.01; scene.add(ring);
+      return { obj: o, ring };
+    });
+    this.enemies = V.enemies.map(e => { const o = wrapChar(A.enemy(e.look || 'どくろ', ENEMY_COLOR[e.type])); scene.add(o); return o; });
+    this.blocks = V.blocks.map(() => { const o = A.block('pumpkin'); scene.add(o); return o; });
+    this.candy = new Map(); this.rings = [];
+    this.camera ||= new THREE.PerspectiveCamera(24, 1, 0.1, 100);
+    this.camera.up.set(0, 0, -1);
+    this.setActive(true);
+    this.resize();
+  },
+  setActive(on) { this.active = on; if (on) mountTo($('vsBoard3d')); },
+  resize() {
+    if (!this.V) return;
+    const [w, h] = sizeTo($('vsBoard3d')); if (!w || !h) return;
+    const cam = this.camera, V = this.V;
+    cam.aspect = w / h;
+    const Wd = V.w / 2 + 0.15, Hd = V.h / 2 + 0.15, tn = Math.tan(cam.fov / 2 * Math.PI / 180);
+    const d = Math.max(Hd / tn, Wd / (tn * cam.aspect)) + 0.6;
+    cam.position.set(0, d, 0); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix();
+  },
+  frame(now) {
+    const V = this.V; if (!V || !this.active) return;
+    const t = V.phase === 'pause' ? V.pausedAt : now, sec = t / 1000;
+    const at = (x, y) => [x - (V.w - 1) / 2, y - (V.h - 1) / 2];
+    const kk = (o, ms) => clamp01((t - o.t0) / ms);
+    const place = (obj, o, ms, hop) => {
+      const q = kk(o, ms), e = ease(q), [x, z] = at(o.fx + (o.x - o.fx) * e, o.fy + (o.y - o.fy) * e);
+      obj.position.set(x, 0, z);
+      return (o.fx !== o.x || o.fy !== o.y) ? Math.sin(Math.PI * q) * hop : 0;
+    };
+    const turn = (ud, want) => { let d = want - ud.face; d = Math.atan2(Math.sin(d), Math.cos(d)); ud.face += d * 0.25; ud.yaw.rotation.y = ud.face; };
+    // できごと（+1 は おかしを とった／-3・いたっ は ぶつかった）
+    V.fx.forEach(f => {
+      if (f.seen) return; f.seen = true;
+      if (f.text === '+1') this.pulse(at(f.x, f.y), f.color);
+      else { const p = V.players.find(p => p.x === f.x && p.y === f.y); if (p) this.players[p.no].obj.userData.hitAt = t; }
+    });
+    V.fx = V.fx.filter(f => t - f.t0 < 700);
+    V.players.forEach((p, n) => {
+      const { obj: o, ring } = this.players[n], ud = o.userData, inner = ud.model.userData.inner;
+      const hop = place(o, p, VS.stepMs, 0.16);
+      if (p.dir) turn(ud, FACE_TOP[p.dir]);
+      o.position.y = 0.05 + hop + Math.sin(sec * 2.4 + n) * 0.03;
+      const q = kk(p, VS.stepMs), sq = q < 1 && (p.fx !== p.x || p.fy !== p.y) ? 1 + Math.sin(Math.PI * q) * 0.08 : 1 + Math.sin(sec * 2.4 + n) * 0.02;
+      inner.scale.set(0.52 / Math.sqrt(sq), 0.52 * sq, 0.52 / Math.sqrt(sq));
+      const since = ud.hitAt != null ? (t - ud.hitAt) / 1000 : 9;
+      inner.position.x = since < 0.5 ? Math.sin(since * 40) * 0.06 * (1 - since / 0.5) : 0;
+      o.visible = !(t < p.safe && Math.floor(t / 120) % 2);
+      ud.model.userData.arms.forEach((a, i) => a.position.y = ud.model.userData.armY + Math.sin(sec * 3.6 + i * Math.PI) * 0.06);
+      if (V.phase === 'end' && V.result && V.result[n] === 'かち！') o.position.y += Math.abs(Math.sin(sec * 6)) * 0.3;
+      ring.position.x = o.position.x; ring.position.z = o.position.z;
+    });
+    V.enemies.forEach((e, n) => {
+      const o = this.enemies[n], ud = o.userData;
+      const hop = place(o, e, e.ms || VS.chaserMs, 0.1);
+      if (e.dx || e.dy) turn(ud, e.dx > 0 ? FACE_TOP.right : e.dx < 0 ? FACE_TOP.left : e.dy > 0 ? FACE_TOP.down : FACE_TOP.up);
+      o.position.y = 0.02 + hop + Math.abs(Math.sin(sec * 3 + n)) * 0.03;
+      ud.model.userData.arms.forEach(a => a.position.y = ud.model.userData.armY + Math.sin(sec * 5 + n) * 0.05);
+    });
+    V.blocks.forEach((b, n) => place(this.blocks[n], b, VS.stepMs, 0));
+    // おかし（出てきたら ぽんっ、とられたら ふわっと消える）
+    V.candy.forEach((c, i) => {
+      let s = this.candy.get(i);
+      if (s && (s.gone || s.c !== c)) { this.scene.remove(s.obj); s = null; }
+      if (!s) {
+        const o = A.candy(A.bare(c.name)); o.userData.inner.rotation.x = -1.15; o.userData.inner.position.y = 0.2; this.scene.add(o);
+        s = { obj: o, c }; this.candy.set(i, s);
+      }
+      const [x, z] = at(i % V.w, Math.floor(i / V.w));
+      s.obj.position.set(x, Math.sin(sec * 2 + i) * 0.04, z);
+      s.obj.scale.setScalar(ease(clamp01((t - c.t0) / 220)) || 0.001);
+      s.obj.rotation.y = sec * 0.8 + i;
+    });
+    this.candy.forEach((s, i) => {
+      if (V.candy.get(i) === s.c) return;
+      if (!s.gone) s.gone = t;
+      const q = (t - s.gone) / 300;
+      if (q >= 1) { this.scene.remove(s.obj); this.candy.delete(i); return; }
+      s.obj.scale.setScalar(1 + q * 0.5); s.obj.position.y = q * 0.6;
+    });
+    this.rings = this.rings.filter(f => {
+      const q = (now - f.t0) / 450;
+      if (q >= 1) { this.scene.remove(f.obj); return false; }
+      f.obj.scale.setScalar(1 + q * 1.6); f.obj.material.opacity = 1 - q;
+      return true;
+    });
+    renderer.render(this.scene, this.camera);
+  },
+  pulse([x, z], color) {
+    const o = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.05, 8, 32), new THREE.MeshBasicMaterial({ color, transparent: true }));
+    o.rotation.x = Math.PI / 2; o.position.set(x, 0.05, z); this.scene.add(o); this.rings.push({ obj: o, t0: performance.now() });
+  },
+};
+window.R3 = R3; window.VR = VR;
+addEventListener('resize', () => { if (R3.active) R3.resize(); if (VR.active) VR.resize(); });
+window.gameBoot();
 </script>
 </body>
 </html>
