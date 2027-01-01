@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>イ. 3Dで描いた絵｜ステージ1 比較</title>
+<link rel="stylesheet" href="common/play.css">
+<script src="common/view.js"></script>
+<script src="common/logic.js"></script>
+<script src="common/ui.js"></script>
+</head>
+<body>
+<script>
+// 絵は tools/書き出し.html で 3Dモデルから作ったもの（絵/ フォルダ）。このページは three.js を使わず、画像を並べて描くだけ
+const NAMES = ['ステージ1_まち.jpg', 'おばけ_前.png', 'おばけ_左.png', 'おばけ_右.png', 'てき_前.png', 'てき_左.png', 'てき_右.png',
+  'おかし_おにぎり.png', 'おかし_ぐるぐる.png', 'おかし_クッキー.png', 'おかし_板チョコ.png', 'でぐち_しまり.png', 'でぐち_あき.png'];
+const CANDIES = ['おにぎり', 'ぐるぐる', 'クッキー', '板チョコ'];
+const IMG = {};
+const ease = t => 1 - Math.pow(1 - t, 3);
+const COS = Math.cos(VIEW.pitch), SIN = Math.sin(VIEW.pitch);
+
+const R = {
+  mount(board, lv, s) {
+    this.board = board; this.lv = lv; this.s = s; this.t0 = 0;
+    this.cv = document.createElement('canvas'); board.appendChild(this.cv);
+    this.ctx = this.cv.getContext('2d');
+    this.face = '前';
+    this.candyOf = new Map(s.candy.map((i, k) => [i, { kind: CANDIES[k % 4], gone: null, phase: k * 1.7 }]));
+    this.exitI = lv.tiles.indexOf('exit');
+    this.doorF = 0;
+    Promise.all(NAMES.map(n => new Promise(ok => { const im = new Image(); im.onload = ok; im.onerror = ok; im.src = '絵/' + n; IMG[n.replace(/\.\w+$/, '')] = im; })))
+      .then(() => { this.ready = true; this.resize(); const loop = () => { requestAnimationFrame(loop); this.frame(); }; loop(); });
+  },
+  resize() {
+    const w = this.board.clientWidth, h = this.board.clientHeight; if (!w || !h) return;
+    const dpr = Math.min(devicePixelRatio, 3);
+    this.cv.width = Math.round(w * dpr); this.cv.height = Math.round(h * dpr);
+    this.dpr = dpr; this.w = w; this.h = h;
+    const f = this.f = VIEW.stage(this.lv);
+    this.k = Math.min(w / (f.r - f.l), h / (f.t - f.b));
+    this.W = (f.r - f.l) * this.k; this.H = (f.t - f.b) * this.k;
+    this.ox = (w - this.W) / 2; this.oy = h - this.H;
+  },
+  show(s, prev, dir) {
+    const now = performance.now();
+    this.s = s; this.prev = prev; this.t0 = now;
+    if (dir === 'left') this.face = '左'; else if (dir === 'right') this.face = '右'; else if (dir) this.face = '前';
+    for (const [i, c] of this.candyOf) {
+      if (s.candy.includes(i)) c.gone = null;
+      else if (prev && prev.candy.includes(i)) c.gone = now;
+      else c.gone = -1;
+    }
+    if (!prev) this.doorF = exitOpen(s) ? 1 : 0;
+  },
+  // 画面上の座標（単位＝マス） → canvas のピクセル
+  px(ux, uy) { return [this.ox + (ux - this.f.l) * this.k, this.oy + (this.f.t - uy) * this.k]; },
+  sprite(im, gx, gy, lift = 0, sx = 1, sy = 1, alpha = 1) {
+    if (!im || !im.naturalWidth) return;
+    const sp = VIEW.sprite, k = this.k;
+    const [X, Y] = this.px(gx, gy + lift * COS);
+    const w = (sp.r - sp.l) * k * sx, h = (sp.t - sp.b) * k * sy;
+    const ctx = this.ctx; ctx.globalAlpha = alpha;
+    ctx.drawImage(im, X + sp.l * k * sx, Y - sp.t * k * sy, w, h);
+    ctx.globalAlpha = 1;
+  },
+  shadow(gx, gy, lift, size) {
+    const [X, Y] = this.px(gx, gy), r = size * this.k * (1 - Math.min(0.5, lift));
+    const ctx = this.ctx; ctx.fillStyle = `rgba(20,14,40,${0.28 * (1 - Math.min(0.6, lift))})`;
+    ctx.beginPath(); ctx.ellipse(X, Y, r, r * SIN * 0.9, 0, 0, Math.PI * 2); ctx.fill();
+  },
+  frame() {
+    if (!this.ready) return;
+    const t0 = performance.now(), now = t0 / 1000, { ctx, lv, s, prev } = this;
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.clearRect(0, 0, this.w, this.h);
+    const st = IMG['ステージ1_まち'];
+    if (this.oy > 0) ctx.drawImage(st, 0, 0, st.naturalWidth, 1, this.ox, 0, this.W, this.oy + 1); // 上のあまりは空をのばす
+    ctx.drawImage(st, this.ox, this.oy, this.W, this.H);
+
+    const k = Math.min(1, (t0 - this.t0) / ANIM), e = ease(k);
+    const at = (fx, fy, tx, ty) => {
+      const far = Math.abs(fx - tx) + Math.abs(fy - ty) > 1, moving = fx !== tx || fy !== ty;
+      const x = far ? tx : fx + (tx - fx) * e, y = far ? ty : fy + (ty - fy) * e;
+      return { g: VIEW.ground(lv, x, y), row: y, hop: moving ? Math.sin(Math.PI * k) : 0 };
+    };
+    // でぐち
+    const want = exitOpen(s) ? 1 : 0;
+    this.doorF += Math.sign(want - this.doorF) * Math.min(Math.abs(want - this.doorF), 0.05);
+    const eg = VIEW.ground(lv, this.exitI % lv.w, Math.floor(this.exitI / lv.w));
+    this.sprite(IMG['でぐち_しまり'], eg.x, eg.y, 0, 1, 1, 1 - this.doorF);
+    if (this.doorF > 0) this.sprite(IMG['でぐち_あき'], eg.x, eg.y, 0, 1, 1, this.doorF);
+
+    const list = [];
+    for (const [i, c] of this.candyOf) {
+      if (c.gone === -1) continue;
+      const g = VIEW.ground(lv, i % lv.w, Math.floor(i / lv.w));
+      if (c.gone) {
+        const q = (t0 - c.gone) / 300; if (q >= 1) continue;
+        list.push({ row: Math.floor(i / lv.w), draw: () => this.sprite(IMG['おかし_' + c.kind], g.x, g.y, q * 0.5, 1 + q * 0.6, 1 + q * 0.6, 1 - q) });
+      } else {
+        const lift = Math.sin(now * 2 + c.phase) * 0.04;
+        list.push({ row: Math.floor(i / lv.w), shadow: () => this.shadow(g.x, g.y, lift, 0.18), draw: () => this.sprite(IMG['おかし_' + c.kind], g.x, g.y, lift) });
+      }
+    }
+    s.enemies.forEach((en, i) => {
+      const pe = prev ? prev.enemies[i] : en, a = at(pe.x, pe.y, en.x, en.y);
+      const lift = 0.02 + a.hop * 0.14 + Math.abs(Math.sin(now * 3 + i)) * 0.03;
+      const im = IMG['てき_' + (en.dx > 0 ? '右' : en.dx < 0 ? '左' : '前')];
+      list.push({ row: a.row, shadow: () => this.shadow(a.g.x, a.g.y, lift, 0.3), draw: () => this.sprite(im, a.g.x, a.g.y, lift) });
+    });
+    {
+      const a = at(prev ? prev.px : s.px, prev ? prev.py : s.py, s.px, s.py);
+      let lift = 0.2 + Math.sin(now * 2.4) * 0.05 + a.hop * 0.22, sq = 1 + Math.sin(now * 2.4) * 0.02, dx = 0;
+      if (k < 1) sq = 1 + Math.sin(Math.PI * k) * 0.1 - (k > 0.8 ? (1 - k) * 0.3 : 0);
+      const after = (t0 - this.t0 - ANIM) / 1000;
+      if (s.status === 'win' && after > 0) lift += Math.abs(Math.sin(after * 6)) * 0.4 * Math.max(0, 1 - after / 1.5);
+      if (s.status === 'caught' && after > 0) { dx = Math.sin(after * 40) * 0.05 * Math.max(0, 1 - after / 0.6); sq = 0.85; }
+      list.push({ row: a.row, shadow: () => this.shadow(a.g.x, a.g.y, lift - 0.2, 0.34),
+        draw: () => this.sprite(IMG['おばけ_' + this.face], a.g.x + dx, a.g.y, lift, 1 / Math.sqrt(sq), sq) });
+    }
+    list.forEach(o => o.shadow && o.shadow());
+    list.sort((a, b) => a.row - b.row).forEach(o => o.draw());
+    perf.frame(performance.now() - t0);
+  },
+};
+startPlay({ kind: 'イ', name: '3Dで描いた絵', other: { href: '比較_ア_本当の3D.html', label: 'ア. 本当の3D' } }, R);
+</script>
+</body>
+</html>
