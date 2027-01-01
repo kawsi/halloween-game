@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3Dキャラ サンプル｜ハロウィンゲーム</title>
+<style>
+  :root { --ink:#2b1d3a; --bg:#201634; --card:#2e2148; --line:#4a3a6b; --accent:#ff9a3c; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; background:var(--bg); color:#f4eefc; font-family:"Hiragino Maru Gothic ProN","Hiragino Sans",system-ui,sans-serif; }
+  header { padding:14px 18px 6px; }
+  h1 { margin:0 0 4px; font-size:20px; letter-spacing:.04em; }
+  header p { margin:0; font-size:13px; color:#c9bde0; }
+  .controls { display:flex; flex-wrap:wrap; gap:10px 22px; padding:10px 18px 12px; position:sticky; top:0; z-index:5; background:rgba(32,22,52,.94); backdrop-filter:blur(6px); border-bottom:1px solid var(--line); }
+  .group { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .group > span { font-size:12px; color:#b6a8d3; margin-right:2px; min-width:3.2em; }
+  .group button { font:inherit; font-size:13px; border:1px solid var(--line); background:var(--card); color:#efe7fb; padding:5px 10px; border-radius:999px; cursor:pointer; }
+  .group button.on { background:var(--accent); border-color:var(--accent); color:#2b1600; font-weight:bold; }
+  .swatch { width:24px; height:24px; padding:0 !important; border-radius:50% !important; }
+  .swatch.on { outline:3px solid var(--accent); outline-offset:2px; }
+  main { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; padding:14px 18px 24px; }
+  main.solo { grid-template-columns:1fr; }
+  main.solo .panel:not(.big) { display:none; }
+  main.solo .panel.big { height:78vh; }
+  .panel { position:relative; height:46vh; min-height:340px; border-radius:18px; overflow:hidden; background:var(--card); }
+  .panel canvas { display:block; width:100%; height:100%; touch-action:none; }
+  .label { position:absolute; left:14px; top:12px; right:90px; pointer-events:none; text-shadow:0 1px 4px rgba(0,0,0,.35); }
+  .label b { display:block; font-size:17px; }
+  .label small { display:block; font-size:12px; line-height:1.5; opacity:.92; margin-top:2px; }
+  .label.dark { color:#2b1d3a; text-shadow:0 1px 3px rgba(255,255,255,.4); }
+  .zoom { position:absolute; right:12px; top:12px; font:inherit; font-size:12px; border:0; border-radius:999px; padding:6px 12px; background:rgba(0,0,0,.35); color:#fff; cursor:pointer; }
+  footer { padding:0 18px 28px; font-size:12px; color:#a99cc4; line-height:1.7; }
+  @media (max-width:760px) { main { grid-template-columns:1fr; } .panel { height:62vh; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<header>
+  <h1>🎃 3Dキャラ サンプル（おばけ）</h1>
+  <p>同じおばけを4つの質感で並べています。上のボタンでパーツを変えると、4つ全部に反映されます。ドラッグで回転、ピンチ／ホイールで拡大。</p>
+</header>
+
+<div class="controls">
+  <div class="group" id="g-body"><span>からだ</span></div>
+  <div class="group" id="g-eye"><span>め</span></div>
+  <div class="group" id="g-mouth"><span>くち</span></div>
+  <div class="group" id="g-color"><span>いろ</span></div>
+</div>
+
+<main id="grid"></main>
+
+<footer>
+  ・3Dの描画には three.js（ネットから読み込み）を使っています。オフラインだと表示されません。<br>
+  ・今のドット絵版（試作/index.html）はそのまま残してあり、このファイルは別物です。
+</footer>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+
+// ---------- 選択肢 ----------
+const BODIES = ['うさぎ','ねこ','いぬ','まる'];
+const EYES   = ['まる','ぎゅっ','ちがい','さんぼん','ひとつ目','ねむい','おこり'];
+const MOUTHS = ['ひと','は','いち','さんかく','まる','ハート','にっこり'];
+const COLORS = { 'しろ':'#fff8ee', 'ピンク':'#ffd0e0', 'ミント':'#c6f2e2', 'きいろ':'#fff0a8', 'むらさき':'#dccbff' };
+const state = { body:'うさぎ', eye:'まる', mouth:'にっこり', color:'しろ' };
+
+const STYLES = [
+  { id:'vinyl', name:'A. つやつや ソフビ', desc:'おもちゃの人形のような、つやのあるプラスチック。光が映りこんで、いちばん「3Dらしい」。',
+    bg:['#9b6cf0','#5b3aa8'], tile:'#ff9a3c', tile2:'#ffb766', dark:false },
+  { id:'felt', name:'B. ふんわり フェルト', desc:'光沢をおさえた、布やねんどのような手ざわり。絵本のようにやさしい。',
+    bg:['#ffe2c4','#f4a97c'], tile:'#8fc96b', tile2:'#a8d98a', dark:true },
+  { id:'toon', name:'C. トゥーン（アニメ塗り）', desc:'影を段でくっきり塗って、ふちに線。今のドット絵に近い「はっきり」した見た目で、小さくても見分けやすい。',
+    bg:['#ffc15e','#ff8a3d'], tile:'#7a4cc2', tile2:'#9469d6', dark:true },
+  { id:'jelly', name:'D. ぷるぷる ゼリー', desc:'すけて、ほんのり光るおばけ。夜のステージに合う。きれいだけど、古いスマホでは重め。',
+    bg:['#2c3f86','#120f30'], tile:'#34407a', tile2:'#43519a', dark:false },
+];
+
+// ---------- 共通の形 ----------
+// 体：頭は丸く、すそが少し広がって、波うつ
+const BODY_GEO = (() => {
+  const R = 0.78, H = 1.0, pts = [];
+  for (let i = 0; i <= 20; i++) { const a = (i/20) * Math.PI/2; pts.push(new THREE.Vector2(Math.sin(a)*R, H + Math.cos(a)*R*0.85)); }
+  [[1.0,0.78],[1.02,0.55],[1.06,0.36],[1.11,0.2],[1.15,0.09],[1.16,0.03],[1.12,0.0],[1.02,0.02],[0.85,0.1],[0.55,0.18],[0.0,0.21]]
+    .forEach(([r,y]) => pts.push(new THREE.Vector2(r*R, y)));
+  pts.reverse(); // 下から上へ（外向きの面にする）
+  let g = new THREE.LatheGeometry(pts, 120);
+  g.deleteAttribute('normal'); g.deleteAttribute('uv');
+  g = mergeVertices(g, 1e-4);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    if (y < 0.5) {
+      const w = Math.pow(1 - y/0.5, 2.2);
+      const th = Math.atan2(x, z);
+      p.setY(i, y - 0.11 * (0.5 + 0.5*Math.cos(th*7)) * w);
+    }
+  }
+  g.computeVertexNormals();
+  return g;
+})();
+
+// 顔のシール（体の前面に貼る）
+const FACE_POS = new THREE.Vector3(0, 0.98, 0.8), FACE_SIZE = new THREE.Vector3(1.2, 0.78, 1.0);
+const FACE_GEO = (() => {
+  const m = new THREE.Mesh(BODY_GEO); m.updateMatrixWorld();
+  return new DecalGeometry(m, FACE_POS, new THREE.Euler(), FACE_SIZE);
+})();
+
+// ---------- 顔の絵（キャンバス） ----------
+const INK = '#2b1d3a';
+function drawFace(ctx, W, H, eye, mouth, style) {
+  ctx.clearRect(0,0,W,H);
+  const u = H; // 単位
+  const ey = 0.36*H, lx = 0.32*W, rx = 0.68*W, mx = 0.5*W, my = 0.76*H;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = INK; ctx.fillStyle = INK;
+
+  // ほっぺ
+  for (const cx of [0.15*W, 0.85*W]) {
+    if (style === 'toon') {
+      ctx.fillStyle = '#ff9fb8'; ctx.beginPath(); ctx.ellipse(cx, 0.6*H, 0.075*u, 0.045*u, 0, 0, Math.PI*2); ctx.fill();
+    } else {
+      const gr = ctx.createRadialGradient(cx, 0.6*H, 0, cx, 0.6*H, 0.1*u);
+      gr.addColorStop(0, 'rgba(255,120,150,0.55)'); gr.addColorStop(1, 'rgba(255,120,150,0)');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(cx, 0.6*H, 0.12*u, 0.08*u, 0, 0, Math.PI*2); ctx.fill();
+    }
+  }
+  ctx.fillStyle = INK;
+
+  const line = (pts, w) => { ctx.lineWidth = w*u; ctx.beginPath(); pts.forEach(([x,y],i)=> i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.stroke(); };
+  const dot = (x, y, r) => {
+    ctx.fillStyle = INK; ctx.beginPath(); ctx.ellipse(x, y, r*u, r*1.12*u, 0, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(x - 0.035*u, y - 0.045*u, 0.034*u, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + 0.03*u, y + 0.035*u, 0.015*u, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = INK;
+  };
+  const plus = (x, y) => { line([[x-0.08*u,y],[x+0.08*u,y]], 0.035); line([[x,y-0.08*u],[x,y+0.08*u]], 0.035); };
+
+  switch (eye) {
+    case 'まる': dot(lx, ey, 0.095); dot(rx, ey, 0.095); break;
+    case 'ぎゅっ':
+      line([[lx-0.07*u,ey-0.07*u],[lx+0.05*u,ey],[lx-0.07*u,ey+0.07*u]], 0.04);
+      line([[rx+0.07*u,ey-0.07*u],[rx-0.05*u,ey],[rx+0.07*u,ey+0.07*u]], 0.04); break;
+    case 'ちがい': dot(lx, ey, 0.095); plus(rx, ey); break;
+    case 'さんぼん':
+      for (const ex of [lx, rx]) for (let k=-1;k<=1;k++) line([[ex+k*0.06*u-0.03*u, ey+0.07*u],[ex+k*0.06*u+0.03*u, ey-0.07*u]], 0.028);
+      break;
+    case 'ひとつ目':
+      ctx.fillStyle = '#ffd23f'; ctx.lineWidth = 0.025*u;
+      ctx.beginPath(); ctx.ellipse(mx, ey, 0.2*u, 0.12*u, 0, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = INK; ctx.beginPath(); ctx.roundRect(mx-0.03*u, ey-0.08*u, 0.06*u, 0.16*u, 0.03*u); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(mx-0.1*u, ey-0.04*u, 0.025*u, 0, Math.PI*2); ctx.fill(); break;
+    case 'ねむい':
+      line([[lx-0.07*u,ey],[lx+0.07*u,ey]], 0.035); line([[rx-0.07*u,ey],[rx+0.07*u,ey]], 0.035); break;
+    case 'おこり':
+      line([[lx-0.09*u,ey-0.08*u],[lx+0.08*u,ey-0.01*u]], 0.035);
+      line([[rx+0.09*u,ey-0.08*u],[rx-0.08*u,ey-0.01*u]], 0.035);
+      for (const ex of [lx, rx]) { ctx.beginPath(); ctx.arc(ex, ey+0.02*u, 0.055*u, 0, Math.PI); ctx.fill(); }
+      break;
+  }
+
+  const red = '#7a1f35', pink = '#ff6f8e';
+  switch (mouth) {
+    case 'ひと': line([[mx-0.07*u,my+0.035*u],[mx,my-0.03*u],[mx+0.07*u,my+0.035*u]], 0.03); break;
+    case 'は':
+      ctx.fillStyle = '#fff'; ctx.lineWidth = 0.022*u;
+      ctx.beginPath(); ctx.roundRect(mx-0.12*u, my-0.05*u, 0.24*u, 0.1*u, 0.035*u); ctx.fill(); ctx.stroke();
+      for (const d of [-0.06,0,0.06]) line([[mx+d*u,my-0.05*u],[mx+d*u,my+0.05*u]], 0.016);
+      line([[mx-0.12*u,my],[mx+0.12*u,my]], 0.014); break;
+    case 'いち': line([[mx-0.07*u,my],[mx+0.07*u,my]], 0.032); break;
+    case 'さんかく':
+      ctx.fillStyle = red; ctx.beginPath(); ctx.moveTo(mx, my-0.055*u); ctx.lineTo(mx+0.06*u, my+0.045*u); ctx.lineTo(mx-0.06*u, my+0.045*u); ctx.closePath(); ctx.fill(); break;
+    case 'まる': ctx.fillStyle = red; ctx.beginPath(); ctx.ellipse(mx, my, 0.06*u, 0.05*u, 0, 0, Math.PI*2); ctx.fill(); break;
+    case 'ハート': {
+      ctx.fillStyle = pink; const s = 0.075*u;
+      ctx.beginPath(); ctx.moveTo(mx, my+s*0.9);
+      ctx.bezierCurveTo(mx-s*1.4, my-s*0.1, mx-s*0.7, my-s*1.1, mx, my-s*0.45);
+      ctx.bezierCurveTo(mx+s*0.7, my-s*1.1, mx+s*1.4, my-s*0.1, mx, my+s*0.9); ctx.fill(); break; }
+    case 'にっこり':
+      ctx.fillStyle = red; ctx.beginPath(); ctx.moveTo(mx-0.09*u, my-0.035*u); ctx.lineTo(mx+0.09*u, my-0.035*u);
+      ctx.quadraticCurveTo(mx+0.09*u, my+0.08*u, mx, my+0.08*u); ctx.quadraticCurveTo(mx-0.09*u, my+0.08*u, mx-0.09*u, my-0.035*u); ctx.fill();
+      ctx.save(); ctx.clip(); ctx.fillStyle = pink; ctx.beginPath(); ctx.ellipse(mx, my+0.075*u, 0.055*u, 0.04*u, 0, 0, Math.PI*2); ctx.fill(); ctx.restore(); break;
+  }
+}
+
+// ---------- 材質 ----------
+const TOON_GRAD = (() => { const t = new THREE.DataTexture(new Uint8Array([90,170,255]), 3, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
+function mat(style, color, extra = {}) {
+  const c = new THREE.Color(color);
+  switch (style) {
+    case 'vinyl': return new THREE.MeshPhysicalMaterial({ color:c, roughness:0.28, clearcoat:1, clearcoatRoughness:0.06, ...extra });
+    case 'felt':  return new THREE.MeshPhysicalMaterial({ color:c, roughness:0.95, sheen:1, sheenRoughness:0.7, sheenColor:new THREE.Color('#ffffff'), ...extra });
+    case 'toon':  return new THREE.MeshToonMaterial({ color:c, gradientMap:TOON_GRAD, ...extra });
+    case 'jelly': return new THREE.MeshPhysicalMaterial({ color:c, roughness:0.12, transmission:0.92, thickness:1.0, ior:1.3, clearcoat:1,
+                     attenuationColor:c, attenuationDistance:1.2, emissive:c, emissiveIntensity:0.12, ...extra });
+  }
+}
+const OUTLINE_MAT = new THREE.ShaderMaterial({
+  uniforms: { t:{ value:0.022 }, c:{ value:new THREE.Color(INK) } },
+  vertexShader: `uniform float t; void main(){ vec3 n = normalize(normal); vec4 mv = modelViewMatrix * vec4(position + n*t, 1.0); gl_Position = projectionMatrix * mv; }`,
+  fragmentShader: `uniform vec3 c; void main(){ gl_FragColor = vec4(c, 1.0); }`,
+  side: THREE.BackSide,
+});
+
+function bgTexture(top, bottom) {
+  const cv = document.createElement('canvas'); cv.width = 4; cv.height = 256;
+  const x = cv.getContext('2d'), g = x.createLinearGradient(0,0,0,256);
+  g.addColorStop(0, top); g.addColorStop(1, bottom); x.fillStyle = g; x.fillRect(0,0,4,256);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+// ---------- 1つの見本（ビュー） ----------
+const views = [];
+function makeView(S) {
+  const panel = document.createElement('div'); panel.className = 'panel';
+  panel.innerHTML = `<div class="label ${S.dark?'dark':''}"><b>${S.name}</b><small>${S.desc}</small></div><button class="zoom">大きく</button>`;
+  document.getElementById('grid').appendChild(panel);
+
+  const renderer = new THREE.WebGLRenderer({ antialias:true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = S.id === 'toon' ? THREE.NoToneMapping : THREE.NeutralToneMapping;
+  panel.prepend(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = bgTexture(...S.bg);
+  if (S.id !== 'toon') {
+    const pm = new THREE.PMREMGenerator(renderer);
+    scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environmentIntensity = { vinyl:0.9, felt:0.35, jelly:1.0 }[S.id];
+  }
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+  camera.position.set(0, 2.2, 7.8);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.set(0, 1.0, 0); controls.enablePan = false; controls.enableDamping = true;
+  controls.minDistance = 3.2; controls.maxDistance = 10; controls.maxPolarAngle = Math.PI*0.52;
+
+  scene.add(new THREE.HemisphereLight('#ffffff', S.id==='jelly' ? '#3a3070' : '#b89ad8', S.id==='toon' ? 1.6 : 0.9));
+  const sun = new THREE.DirectionalLight('#fff4e6', S.id==='toon' ? 2.2 : 2.4);
+  sun.position.set(2.5, 5, 3.5); sun.castShadow = true; sun.shadow.mapSize.set(1024,1024);
+  sun.shadow.camera.left = sun.shadow.camera.bottom = -2.5; sun.shadow.camera.right = sun.shadow.camera.top = 2.5;
+  sun.shadow.radius = 6; sun.shadow.bias = -0.0005; scene.add(sun);
+  if (S.id === 'jelly') { const glow = new THREE.PointLight('#a8c8ff', 6, 4); glow.position.set(0, 1.0, 0.3); scene.add(glow); }
+
+  // 床（1マス分）
+  const tile = new THREE.Mesh(new RoundedBoxGeometry(2.6, 0.3, 2.6, 4, 0.12), mat(S.id === 'jelly' ? 'vinyl' : S.id, S.tile));
+  tile.position.y = -0.15; tile.receiveShadow = true; scene.add(tile);
+  const inset = new THREE.Mesh(new RoundedBoxGeometry(2.2, 0.06, 2.2, 4, 0.03), mat(S.id === 'jelly' ? 'vinyl' : S.id, S.tile2));
+  inset.position.y = 0.0; inset.receiveShadow = true; scene.add(inset);
+
+  // おかし（つつみ飴）
+  const candy = new THREE.Group();
+  const cMat = mat(S.id === 'jelly' ? 'vinyl' : S.id, '#ff6b3d');
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.13, 32, 16), cMat); ball.scale.set(1.25,1,1); candy.add(ball);
+  for (const s of [-1,1]) { const w = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.16, 24), cMat); w.rotation.z = s*Math.PI/2; w.position.x = s*0.22; candy.add(w); }
+  candy.position.set(0.85, 0.16, 0.7); candy.rotation.y = -0.5;
+  candy.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  scene.add(candy);
+
+  // おばけ
+  const ghost = new THREE.Group(); scene.add(ghost);
+  const bodyMat = mat(S.id, COLORS[state.color]);
+  const body = new THREE.Mesh(BODY_GEO, bodyMat); body.castShadow = true; ghost.add(body);
+
+  const faceCanvas = document.createElement('canvas'); faceCanvas.width = 1024; faceCanvas.height = Math.round(1024 * FACE_SIZE.y / FACE_SIZE.x);
+  const faceTex = new THREE.CanvasTexture(faceCanvas); faceTex.colorSpace = THREE.SRGBColorSpace; faceTex.anisotropy = 8;
+  const faceMat = S.id === 'toon'
+    ? new THREE.MeshToonMaterial({ map:faceTex, transparent:true, gradientMap:TOON_GRAD, polygonOffset:true, polygonOffsetFactor:-4, depthWrite:false })
+    : new THREE.MeshStandardMaterial({ map:faceTex, transparent:true, roughness: S.id==='felt' ? 0.9 : 0.3, polygonOffset:true, polygonOffsetFactor:-4, depthWrite:false });
+  ghost.add(new THREE.Mesh(FACE_GEO, faceMat));
+
+  const parts = new THREE.Group(); ghost.add(parts);
+  const outlines = [];
+  if (S.id === 'toon') { const o = new THREE.Mesh(BODY_GEO, OUTLINE_MAT); body.add(o); }
+
+  const v = { S, panel, renderer, scene, camera, controls, ghost, body, bodyMat, parts, faceCanvas, faceTex, phase: views.length*1.3, visible:true, arms:[] };
+
+  panel.querySelector('.zoom').onclick = () => {
+    const grid = document.getElementById('grid'), on = !panel.classList.contains('big');
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('big'));
+    grid.classList.toggle('solo', on); if (on) panel.classList.add('big');
+    document.querySelectorAll('.zoom').forEach(b => b.textContent = '大きく');
+    if (on) panel.querySelector('.zoom').textContent = 'もどす';
+    panel.scrollIntoView({ block:'nearest' });
+  };
+  new ResizeObserver(() => {
+    const w = panel.clientWidth, h = panel.clientHeight; if (!w || !h) return;
+    renderer.setSize(w, h, false); camera.aspect = w/h;
+    camera.fov = w/h < 0.8 ? 40 : 30; camera.updateProjectionMatrix();
+  }).observe(panel);
+  new IntersectionObserver(es => { v.visible = es[0].isIntersecting; }).observe(panel);
+
+  views.push(v);
+  return v;
+}
+
+// パーツ（耳・手など）を組み立てる
+function buildParts(v) {
+  const { S, parts, bodyMat } = v;
+  parts.traverse(o => { if (o.isMesh && o.material !== bodyMat && o.material !== OUTLINE_MAT) o.material.dispose(); });
+  parts.clear(); v.arms = [];
+  const pinkMat = mat(S.id, '#ffaac4');
+  const brownMat = mat(S.id, '#d9a066');
+  const darkMat = mat(S.id === 'jelly' ? 'vinyl' : S.id, '#3a2a3a');
+  const add = (mesh, parent = parts) => {
+    mesh.castShadow = true; parent.add(mesh);
+    if (S.id === 'toon' && mesh.material !== darkMat) { const o = new THREE.Mesh(mesh.geometry, OUTLINE_MAT); mesh.add(o); }
+    return mesh;
+  };
+
+  if (state.body === 'うさぎ') {
+    for (const s of [-1,1]) {
+      const ear = add(new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.52, 8, 24), bodyMat));
+      ear.scale.z = 0.7; ear.position.set(s*0.27, 1.98, -0.05); ear.rotation.z = -s*0.16;
+      const inn = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.38, 8, 16), pinkMat);
+      inn.scale.z = 0.5; inn.position.set(0, 0.02, 0.135); ear.add(inn);
+    }
+  } else if (state.body === 'ねこ') {
+    for (const s of [-1,1]) {
+      const ear = add(new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.5, 32), bodyMat));
+      ear.position.set(s*0.43, 1.62, 0); ear.rotation.z = -s*0.38;
+      const inn = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.3, 24), pinkMat);
+      inn.scale.z = 0.4; inn.position.set(0, -0.04, 0.16); ear.add(inn);
+    }
+  } else if (state.body === 'いぬ') {
+    for (const s of [-1,1]) {
+      const ear = add(new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), brownMat));
+      ear.scale.set(0.24, 0.46, 0.13); ear.position.set(s*0.76, 1.2, 0.05); ear.rotation.z = s*0.3;
+    }
+    const nose = add(new THREE.Mesh(new THREE.SphereGeometry(0.07, 24, 12), darkMat));
+    nose.scale.set(1.35, 0.9, 0.8); nose.position.set(0, 0.93, 0.79);
+  }
+
+  // 手
+  for (const s of [-1,1]) {
+    if (state.body === 'まる' && s === -1) {
+      const spike = add(new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.38, 24), bodyMat));
+      spike.rotation.z = Math.PI/2; spike.position.set(-0.93, 0.62, 0.05); v.arms.push(spike);
+    } else {
+      const arm = add(new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), bodyMat));
+      arm.scale.set(0.17, 0.12, 0.12); arm.position.set(s*0.86, 0.62, 0.12); v.arms.push(arm);
+    }
+  }
+}
+
+function redrawFace(v) { drawFace(v.faceCanvas.getContext('2d'), v.faceCanvas.width, v.faceCanvas.height, state.eye, state.mouth, v.S.id); v.faceTex.needsUpdate = true; }
+function recolor(v) {
+  const c = new THREE.Color(COLORS[state.color]);
+  v.bodyMat.color.copy(c);
+  if (v.S.id === 'jelly') { v.bodyMat.attenuationColor.copy(c); v.bodyMat.emissive.copy(c); }
+}
+
+// ---------- UI ----------
+function makeButtons(id, list, key, onChange) {
+  const g = document.getElementById(id);
+  list.forEach(name => {
+    const b = document.createElement('button'); b.textContent = name;
+    if (key === 'color') { b.className = 'swatch'; b.title = name; b.textContent = ''; b.style.background = COLORS[name]; }
+    if (state[key] === name) b.classList.add('on');
+    b.onclick = () => { state[key] = name; g.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); views.forEach(onChange); };
+    g.appendChild(b);
+  });
+}
+makeButtons('g-body', BODIES, 'body', buildParts);
+makeButtons('g-eye', EYES, 'eye', redrawFace);
+makeButtons('g-mouth', MOUTHS, 'mouth', redrawFace);
+makeButtons('g-color', Object.keys(COLORS), 'color', recolor);
+
+STYLES.forEach(S => { const v = makeView(S); buildParts(v); redrawFace(v); });
+
+// ---------- うごき ----------
+const clock = new THREE.Clock();
+function tick() {
+  const t = clock.getElapsedTime();
+  for (const v of views) {
+    if (!v.visible) continue;
+    const ph = t*2.2 + v.phase, b = Math.sin(ph);
+    v.ghost.position.y = 0.22 + b*0.07;
+    v.ghost.rotation.y = Math.sin(t*0.6 + v.phase) * 0.35;
+    const sq = v.S.id === 'jelly' ? 0.045 : 0.02;
+    v.ghost.scale.set(1 - b*sq*0.6, 1 + b*sq, 1 - b*sq*0.6);
+    v.arms.forEach((a, i) => { a.position.y = 0.62 + Math.sin(ph*1.5 + i*Math.PI)*0.04; });
+    v.controls.update();
+    v.renderer.render(v.scene, v.camera);
+  }
+  requestAnimationFrame(tick);
+}
+tick();
+</script>
+</body>
+</html>
