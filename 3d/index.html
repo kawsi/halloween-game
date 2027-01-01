@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>ふたりで たいせん｜3D試作（カメラくらべ）</title>
+<script src="common/vs_logic.js"></script>
+<script src="common/models.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { touch-action: none; overscroll-behavior: none; }
+  button, a { touch-action: manipulation; }
+  .card { touch-action: pan-y; }
+  html, body { margin: 0; height: 100%; background: #1d1733; color: #f4eefc; overflow: hidden;
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+  #app { display: flex; flex-direction: column; height: 100%; max-width: 700px; margin: 0 auto; touch-action: none; }
+  .side { --c: #ffb36b; display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #2a2145; border-top: 4px solid var(--c); }
+  .side.p1 { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  .side.p2 { --c: #7fd7ff; transform: rotate(180deg); padding-bottom: max(8px, env(safe-area-inset-top)); }
+  .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .row { display: flex; align-items: baseline; gap: 10px; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--c); align-self: center; flex: none; }
+  .n { font-size: 30px; font-weight: bold; color: var(--c); line-height: 1; }
+  .n small { font-size: 14px; margin-left: 2px; }
+  .op { font-size: 13px; color: #c9bde0; }
+  .t { font-size: 14px; }
+  .t.hurry { color: #ff8a8a; font-weight: bold; }
+  .pause { margin-left: auto; font: inherit; font-size: 12px; border: 0; border-radius: 10px; padding: 6px 10px; background: #3a2d5a; color: #f4eefc; }
+  .msg { min-height: 22px; font-size: 16px; font-weight: bold; color: #ffe08a; }
+  .msg.big { font-size: 26px; }
+  .pad { position: relative; width: 150px; height: 150px; flex: none; border-radius: 50%; background: #231c3a; box-shadow: inset 0 0 0 3px #16112a; touch-action: none; }
+  .pad i { position: absolute; width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; font-style: normal;
+    font-size: 20px; border-radius: 14px; background: #4a3a72; color: #fff; box-shadow: 0 3px 0 #16112a; pointer-events: none; }
+  .pad i.on { background: var(--c); color: #2a1f45; transform: translateY(2px); box-shadow: 0 1px 0 #16112a; }
+  .pad .u { left: 50px; top: 2px; } .pad .d { left: 50px; bottom: 2px; } .pad .l { left: 2px; top: 50px; } .pad .r { right: 2px; top: 50px; }
+  #wrap { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+  #wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #badge { position: absolute; left: 6px; top: 50%; transform: translateY(-50%) rotate(-90deg); transform-origin: left center; font-size: 10px; color: #b6a8d3;
+    background: rgba(0,0,0,.3); border-radius: 999px; padding: 2px 8px; white-space: nowrap; margin-left: 10px; }
+  #menu { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(20,12,36,.45); }
+  #menu.hidden { display: none; }
+  .card { background: #fff7ee; color: #3a2440; border-radius: 20px; padding: 16px 18px; width: min(340px, 92%); max-height: 96%; overflow: auto; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+  .card h2 { margin: 2px 0 8px; font-size: 20px; }
+  .card h3 { margin: 10px 0 5px; font-size: 12px; color: #8a6f8f; font-weight: normal; }
+  .card p { margin: 4px 0 8px; font-size: 12px; color: #6b5470; line-height: 1.5; }
+  .seg { display: flex; gap: 6px; }
+  .seg button, .card .go, .card .sub { flex: 1; font: inherit; font-size: 13px; border: 0; border-radius: 12px; padding: 9px 6px; background: #eadff0; color: #3a2440; }
+  .seg button.on { background: #ff9a3c; color: #2b1600; font-weight: bold; }
+  .stages { display: flex; flex-direction: column; gap: 6px; }
+  .stages button { font: inherit; text-align: left; border: 0; border-radius: 12px; padding: 8px 12px; background: #eadff0; color: #3a2440; }
+  .stages button.on { background: #ffd2a6; box-shadow: inset 0 0 0 2px #ff9a3c; }
+  .stages small { display: block; font-size: 11px; color: #7a627e; margin-top: 2px; }
+  .card .go { display: block; width: 100%; margin-top: 12px; background: #ff9a3c; color: #2b1600; font-weight: bold; font-size: 16px; padding: 11px; }
+  .card .sub { display: block; width: 100%; margin-top: 6px; }
+  .card .ver { font-size: 10px; color: #b09aa8; margin: 6px 0 0; }
+  .card a { display: inline-block; margin-top: 10px; font-size: 12px; color: #9a6a3c; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="side p2" data-p="1">
+    <div class="info">
+      <div class="row"><span class="dot"></span><span class="n"></span><span class="op"></span></div>
+      <div class="row"><span class="t"></span><button class="pause">ていし</button></div>
+      <div class="msg"></div>
+    </div>
+    <div class="pad"><i class="u">▲</i><i class="l">◀</i><i class="r">▶</i><i class="d">▼</i></div>
+  </div>
+  <div id="wrap"><div id="badge">…</div><div id="menu"></div></div>
+  <div class="side p1" data-p="0">
+    <div class="info">
+      <div class="row"><span class="dot"></span><span class="n"></span><span class="op"></span></div>
+      <div class="row"><span class="t"></span><button class="pause">ていし</button></div>
+      <div class="msg"></div>
+    </div>
+    <div class="pad"><i class="u">▲</i><i class="l">◀</i><i class="r">▶</i><i class="d">▼</i></div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const $ = id => document.getElementById(id);
+const M = buildModels(THREE, { RoundedBoxGeometry, DecalGeometry, mergeVertices });
+const { STAGES, VS } = VSRules;
+const COLOR = ['#ffb36b', '#7fd7ff'];
+const LOOKS = [
+  { body: 'うさぎ', eye: 'まる', mouth: 'にっこり', color: '#fff8ee' },
+  { body: 'ねこ', eye: 'まる', mouth: 'まる', color: '#d6efff' },
+];
+// カメラは2とおり（くらべるため）：
+//   top  … 真上から。キャラは うしろに少し たおして、顔が上（カメラ）を向くようにする
+//   tilt … 1人用と同じ（1Pがわから ななめに見下ろす）。キャラは たおさず、いつも こちら（カメラ）を向く
+const CAMS = { top: '真上から', tilt: 'ななめ（1人用と同じ）' };
+const isTop = () => cfg.cam === 'top';
+const FACE_TOP = { down: 0, right: Math.PI / 2, up: Math.PI, left: -Math.PI / 2 };
+const FACE_TILT = { down: 0, right: 0.7, up: 0, left: -0.7 };
+const faceOf = dir => (isTop() ? FACE_TOP : FACE_TILT)[dir];
+const ease = t => 1 - Math.pow(1 - t, 3);
+const clamp01 = t => Math.min(1, Math.max(0, t));
+
+let cfg = { stage: 0, candy: 'all', time: 60, cam: 'top' };
+try { Object.assign(cfg, JSON.parse(localStorage.getItem('halloween-3d-vs')) || {}); } catch (e) {}
+if (!STAGES[cfg.stage]) cfg.stage = 0;
+if (!CAMS[cfg.cam]) cfg.cam = 'top';
+const saveCfg = () => localStorage.setItem('halloween-3d-vs', JSON.stringify(cfg));
+
+/* ---------- 3Dの用意 ---------- */
+const wrap = $('wrap');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.NeutralToneMapping;
+wrap.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#2b2450');
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.35;
+// 光：真上から（点対称のマップで、影の向きが上下どちらにもかたよらないように）
+scene.add(new THREE.HemisphereLight('#fff6ee', '#5a4a8a', 1.2));
+const key = new THREE.DirectionalLight('#fff0dc', 2.3);
+key.position.set(0.6, 10, 0.3); scene.add(key.target); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 20 });
+key.shadow.radius = 4; key.shadow.bias = -0.0006; key.shadow.normalBias = 0.02;
+scene.add(key);
+const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 100);
+camera.up.set(0, 0, -1); // 画面の上＝マップの上（2Pがわ）
+
+const mesh = (geo, mat, cast = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = true; return m; };
+const felt = M.felt;
+
+// 決まった順に出る乱数
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* ---------- ステージ（真上から見る用：かべは低め） ---------- */
+const FLOOR_GEO = new RoundedBoxGeometry(0.97, 0.14, 0.97, 2, 0.045);
+const WALL_GEO = new RoundedBoxGeometry(1.0, 0.26, 1.0, 2, 0.05);
+const ROOF_GEO = new RoundedBoxGeometry(0.9, 0.1, 0.9, 2, 0.05);
+function pumpkin(scale = 1) {
+  const g = new THREE.Group(), m = felt('#ff9a3c'), m2 = felt('#f28a2e');
+  for (let k = 0; k < 6; k++) {
+    const a = k / 6 * Math.PI * 2, s = mesh(new THREE.SphereGeometry(1, 20, 14), k % 2 ? m : m2);
+    s.scale.set(0.2, 0.26, 0.26); s.position.set(Math.cos(a) * 0.14, 0.26, Math.sin(a) * 0.14); s.rotation.y = -a; g.add(s);
+  }
+  const stem = mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.14, 10), felt('#5d8a3c')); stem.position.y = 0.55; stem.rotation.z = 0.2; g.add(stem);
+  const leaf = mesh(new THREE.SphereGeometry(1, 12, 8), felt('#7cc46a'), false); leaf.scale.set(0.11, 0.025, 0.06); leaf.position.set(0.08, 0.52, 0.02); g.add(leaf);
+  g.scale.setScalar(scale);
+  return g;
+}
+let stageGroup = null;
+function buildStage(V) {
+  if (stageGroup) scene.remove(stageGroup);
+  const g = stageGroup = new THREE.Group();
+  const cx = (V.w - 1) / 2, cz = (V.h - 1) / 2, r = rng(11);
+  // 光：真上からは 真上（影が上下にかたよらない）、ななめは1人用と同じ向き
+  if (isTop()) key.position.set(0.6, 10, 0.3); else key.position.set(3, 8, 6);
+  if (!isTop()) g.add(M.stage(V)); // ななめは1人用と同じステージ（まどのある高い かべ）
+  else {
+  const floors = ['#626a8e', '#5a6188', '#6c7498'].map(c => felt(c));
+  const wallM = felt('#ecd2ac'), roofs = [felt('#e0645a'), felt('#d85a52'), felt('#6fa0d8')];
+  for (let y = 0; y < V.h; y++) for (let x = 0; x < V.w; x++) {
+    const X = x - cx, Z = y - cz;
+    if (V.tiles[y * V.w + x] === 'wall') {
+      const w = mesh(WALL_GEO, wallM); w.position.set(X, 0.13, Z); g.add(w);
+      // 外まわりは赤、内がわの かべは青い やね（点対称になるように色をきめる）
+      const edge = x === 0 || y === 0 || x === V.w - 1 || y === V.h - 1;
+      const rf = mesh(ROOF_GEO, edge ? roofs[(x + y) % 2] : roofs[2]); rf.position.set(X, 0.3, Z); g.add(rf);
+    } else {
+      const f = mesh(FLOOR_GEO, floors[(x + y) % 2 ? 0 : 1 + Math.floor(r() * 2)], false); f.position.set(X, -0.07, Z); g.add(f);
+    }
+  }
+  }
+  // まわりの地面と、点対称に置いた かざり（かぼちゃランタン・草むら）
+  const ground = mesh(new THREE.PlaneGeometry(40, 40), felt('#3b3360'), false); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.15; g.add(ground);
+  const bushM = [felt('#4f8a5a'), felt('#5d9c66')], rr = rng(3);
+  const put = (obj, x, z) => { obj.position.set(x, -0.15, z); g.add(obj); };
+  for (let k = 0; k < 14; k++) {
+    const side = rr() < 0.5 ? 1 : -1;
+    const x = (rr() - 0.5) * (V.w + 1.5), z = side * (V.h / 2 + 0.6 + rr() * 1.8);
+    const kind = rr();
+    for (const s of [1, -1]) {
+      if (kind < 0.3) { const p = pumpkin(0.8); p.rotation.y = rr() * 6; put(p, s * x, s * z); }
+      else {
+        const b = new THREE.Group(), n = 2 + Math.floor(rr() * 2);
+        for (let j = 0; j < n; j++) { const s2 = mesh(new THREE.SphereGeometry(0.22 + j * 0.05, 16, 12), bushM[j % 2]); s2.scale.y = 0.75; s2.position.set((j - n / 2) * 0.25, 0.12, (j % 2) * 0.12); b.add(s2); }
+        put(b, s * x, s * z);
+      }
+    }
+  }
+  scene.add(g);
+}
+
+/* ---------- キャラ・おかし ---------- */
+// キャラを「向き（y回転）→ うしろに たおす → モデル」の順に重ねる
+function wrapChar(model) {
+  const root = new THREE.Group(), yaw = new THREE.Group(), tilt = new THREE.Group();
+  tilt.rotation.x = isTop() ? -0.85 : 0; tilt.add(model); yaw.add(tilt); root.add(yaw);
+  root.userData = { yaw, tilt, model, face: 0 };
+  return root;
+}
+function ring(color) {
+  const g = new THREE.Group();
+  const t = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.05, 10, 40), new THREE.MeshBasicMaterial({ color }));
+  t.rotation.x = Math.PI / 2; g.add(t);
+  const d = new THREE.Mesh(new THREE.CircleGeometry(0.36, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.25 }));
+  d.rotation.x = -Math.PI / 2; g.add(d);
+  g.position.y = 0.01;
+  return g;
+}
+let chars = null; // {players:[], enemies:[], blocks:[], candy:Map, fx:[]}
+const at = (x, y, V) => [x - (V.w - 1) / 2, y - (V.h - 1) / 2];
+function buildChars(V) {
+  if (chars) [...chars.players, ...chars.enemies, ...chars.blocks, ...chars.rings].forEach(o => scene.remove(o));
+  if (chars) { chars.candy.forEach(c => scene.remove(c.obj)); chars.fx.forEach(f => scene.remove(f.obj)); }
+  chars = { players: [], enemies: [], blocks: [], rings: [], candy: new Map(), fx: [] };
+  V.players.forEach((p, k) => {
+    const o = wrapChar(M.ghost(LOOKS[k])); o.userData.face = faceOf(p.dir); scene.add(o); chars.players.push(o);
+    const rg = ring(COLOR[k]); scene.add(rg); chars.rings.push(rg);
+  });
+  V.enemies.forEach(e => { const o = wrapChar(M.enemy(e.type === 'chaser' ? '#ff7a7a' : '#5ec8f8')); scene.add(o); chars.enemies.push(o); });
+  V.blocks.forEach(() => { const o = pumpkin(1.05); scene.add(o); chars.blocks.push(o); });
+}
+function candyObj(kind) {
+  const o = M.candy(M.CANDIES[kind]);
+  if (isTop()) { o.userData.inner.rotation.x = -1.15; o.userData.inner.position.y = 0.2; } // 真上から見えるように ねかせる
+  scene.add(o);
+  return o;
+}
+function pulse(i, color, V) {
+  const o = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.05, 8, 32), new THREE.MeshBasicMaterial({ color, transparent: true }));
+  o.rotation.x = Math.PI / 2; const [x, z] = at(i % V.w, Math.floor(i / V.w), V); o.position.set(x, 0.05, z);
+  scene.add(o); chars.fx.push({ obj: o, t0: performance.now() });
+}
+
+/* ---------- カメラ：盤面がちょうど入る高さ ---------- */
+function fit() {
+  const w = wrap.clientWidth, h = wrap.clientHeight, V = VSRules.V;
+  if (!w || !h) return;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  const vw = V ? V.w : 9, vh = V ? V.h : 9;
+  if (isTop()) {
+    camera.fov = 24; camera.up.set(0, 0, -1);
+    const W = vw / 2 + 0.15, H = vh / 2 + 0.15, tn = Math.tan(camera.fov / 2 * Math.PI / 180);
+    const d = Math.max(H / tn, W / (tn * camera.aspect)) + 0.6; // +0.6：かべの上の高さの分
+    camera.position.set(0, d, 0); camera.lookAt(0, 0, 0);
+    camera.updateProjectionMatrix();
+    return;
+  }
+  // ななめ：1人用（比較ア）と同じ角度（54°）で、盤面がちょうど入るきょりを さがす
+  camera.fov = 34; camera.up.set(0, 1, 0);
+  const p = 54 * Math.PI / 180, dir = new THREE.Vector3(0, Math.sin(p), Math.cos(p)), target = new THREE.Vector3(0, 0.15, 0.1);
+  const pts = [];
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const y of [0, 0.66]) pts.push(new THREE.Vector3(sx * (vw / 2 + 0.1), y, sz * (vh / 2 + 0.1)));
+  let d = 14;
+  for (let it = 0; it < 8; it++) {
+    camera.position.copy(target).addScaledVector(dir, d); camera.lookAt(target);
+    camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    let mx = 0, my = 0;
+    for (const v of pts) { const q = v.clone().project(camera); mx = Math.max(mx, Math.abs(q.x)); my = Math.max(my, Math.abs(q.y)); }
+    d *= Math.max(mx / 0.97, my / 0.97);
+  }
+}
+addEventListener('resize', fit);
+
+/* ---------- 画面の流れ ---------- */
+const menu = $('menu');
+function showSetup() {
+  const st = STAGES.map((s, i) => `<button data-st="${i}" class="${i === cfg.stage ? 'on' : ''}">${s.name}<small>${s.text}</small></button>`).join('');
+  const seg = (key, list) => `<div class="seg">${list.map(([v, l]) => `<button data-k="${key}" data-v="${v}" class="${cfg[key] == v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  menu.innerHTML = `<div class="card"><h2>ふたりで たいせん（3D）</h2>
+    <p>スマホを たてにして つくえに おき、上と下から 1人ずつ。<br>PC：1P＝やじるしキー／2P＝WASD</p>
+    <h3>カメラ（くらべる）</h3>${seg('cam', Object.entries(CAMS))}
+    <h3>ステージ</h3><div class="stages">${st}</div>
+    <h3>おかしの でかた</h3>${seg('candy', [['all', 'さいしょから ぜんぶ'], ['grow', 'だんだん ふえる']])}
+    <h3>じかん</h3>${seg('time', [[45, '45びょう'], [60, '60びょう'], [90, '90びょう']])}
+    <button class="go" id="go">はじめる！</button>
+    <a href="比較_ア_本当の3D.html">◀ 1人用（ステージ1）へ</a><p class="ver">ver. 2027-01-01 15:33</p></div>`;
+  menu.classList.remove('hidden');
+  menu.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { cfg.stage = +b.dataset.st; saveCfg(); preview(); showSetup(); });
+  menu.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const v = b.dataset.v; cfg[b.dataset.k] = isNaN(v) ? v : +v; saveCfg(); if (b.dataset.k === 'cam') preview(); showSetup(); });
+  $('go').onclick = begin;
+}
+// せってい中も、うしろに えらんだステージを出しておく
+function preview() {
+  const V = VSRules.start(cfg, performance.now());
+  V.phase = 'setup';
+  buildStage(V); buildChars(V); fit();
+}
+// カメラを かえたとき：いまの ゲームのまま、ステージとキャラを作りなおす
+function rebuild() { const V = VSRules.V; buildStage(V); buildChars(V); fit(); }
+function begin() {
+  menu.classList.add('hidden');
+  const V = VSRules.start(cfg, performance.now());
+  buildStage(V); buildChars(V); fit();
+  hud.last = [{}, {}];
+}
+function showCard(html, binds) {
+  menu.innerHTML = `<div class="card">${html}</div>`;
+  menu.classList.remove('hidden');
+  Object.entries(binds).forEach(([id, fn]) => $(id).onclick = fn);
+}
+function pause() {
+  const V = VSRules.V;
+  if (V && V.phase === 'pause') return resume();
+  if (!V || (V.phase !== 'play' && V.phase !== 'count')) return;
+  if (!VSRules.pause(performance.now())) return;
+  setPads(null);
+  const other = isTop() ? 'tilt' : 'top';
+  showCard(`<h2>ていし ちゅう</h2><button class="go" id="goOn">つづける</button><button class="sub" id="cam">カメラを「${CAMS[other]}」に</button><button class="sub" id="again">さいしょから</button><button class="sub" id="toSetup">ステージを かえる</button>`,
+    { goOn: resume, again: begin, toSetup: showSetup, cam: () => { cfg.cam = other; saveCfg(); rebuild(); pause(); pause(); } });
+}
+function resume() {
+  const dt = VSRules.resume(performance.now());
+  chars.candy.forEach(c => { if (c.gone) c.gone += dt; });
+  menu.classList.add('hidden');
+}
+document.querySelectorAll('.pause').forEach(b => b.onclick = pause);
+
+/* ---------- 操作（試作版と同じ：パッドに指をのせた向きに すすむ） ---------- */
+const FLIP = { up: 'down', down: 'up', left: 'right', right: 'left' };
+const pads = [];
+document.querySelectorAll('.pad').forEach(pad => {
+  const no = +pad.closest('.side').dataset.p;
+  const set = dir => {
+    const V = VSRules.V;
+    if (V && (V.phase === 'play' || V.phase === 'count')) V.players[no].hold = dir;
+    const shown = dir && no ? FLIP[dir] : dir; // 2Pのパッドは さかさま
+    pad.querySelectorAll('i').forEach(el => el.classList.toggle('on', el.className.split(' ')[0] === { up: 'u', down: 'd', left: 'l', right: 'r' }[shown]));
+  };
+  pads.push(set);
+  const read = e => {
+    const r = pad.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    if (Math.hypot(dx, dy) < 14) return set(null);
+    set(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
+  };
+  let id = null;
+  pad.addEventListener('pointerdown', e => { e.preventDefault(); id = e.pointerId; try { pad.setPointerCapture(id); } catch (err) {} read(e); });
+  pad.addEventListener('pointermove', e => { if (e.pointerId === id) read(e); });
+  const off = e => { if (e.pointerId === id) { id = null; set(null); } };
+  pad.addEventListener('pointerup', off); pad.addEventListener('pointercancel', off);
+});
+const setPads = d => pads.forEach(f => f(d));
+// ダブルタップ・ピンチで画面が拡大されないようにする（iPhoneのSafariは user-scalable=no を無視するため）
+//   指を置いたとき：ボタン・リンク・メニュー以外は、ブラウザの動き（拡大・スクロール）を止める
+//   すばやく2回タップしたとき：2回目の「拡大」を止める（ボタンの2回目の押しは無視される）
+(() => {
+  let last = 0;
+  document.addEventListener('touchstart', e => { if (!e.target.closest('button, a, .card')) e.preventDefault(); }, { passive: false });
+  document.addEventListener('touchend', e => { if (e.timeStamp - last < 350) e.preventDefault(); last = e.timeStamp; }, { passive: false });
+  document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
+  ['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+})();
+const KEYS = { ArrowUp: [0, 'up'], ArrowDown: [0, 'down'], ArrowLeft: [0, 'left'], ArrowRight: [0, 'right'], w: [1, 'up'], s: [1, 'down'], a: [1, 'left'], d: [1, 'right'] };
+addEventListener('keydown', e => {
+  const k = KEYS[e.key], V = VSRules.V;
+  if (!k || !V) return;
+  e.preventDefault();
+  if (V.phase === 'play' || V.phase === 'count') V.players[k[0]].hold = k[1];
+});
+addEventListener('keyup', e => { const k = KEYS[e.key], V = VSRules.V; if (k && V && V.players[k[0]].hold === k[1]) V.players[k[0]].hold = null; });
+
+/* ---------- 上下の表示 ---------- */
+const hud = { last: [{}, {}] };
+function drawHud(now) {
+  const V = VSRules.V; if (!V || V.phase === 'setup') return;
+  const t = V.phase === 'pause' ? V.pausedAt : now;
+  const sec = Math.max(0, Math.min(V.time, Math.ceil((V.endAt - t) / 1000)));
+  document.querySelectorAll('.side').forEach(side => {
+    const no = +side.dataset.p, p = V.players[no], o = V.players[1 - no];
+    let msg = '';
+    if (V.phase === 'count') msg = String(Math.ceil((V.startAt - t) / 1000));
+    else if (V.phase === 'end') msg = V.result[no];
+    else if (V.phase === 'pause') msg = 'ていし ちゅう';
+    else if (t - V.startAt < 800) msg = 'スタート！';
+    else if (t < p.safe) msg = 'ぶつかった！';
+    const h = { n: p.score, op: o.score, sec, msg }, last = hud.last[no];
+    if (last.n !== h.n) side.querySelector('.n').innerHTML = `${h.n}<small>こ</small>`;
+    if (last.op !== h.op) side.querySelector('.op').textContent = `あいて ${h.op}こ`;
+    if (last.sec !== h.sec) { const el = side.querySelector('.t'); el.textContent = `のこり ${h.sec}びょう`; el.classList.toggle('hurry', h.sec <= 10); }
+    if (last.msg !== h.msg) { const el = side.querySelector('.msg'); el.textContent = h.msg; el.classList.toggle('big', V.phase === 'count' || V.phase === 'end'); }
+    hud.last[no] = h;
+  });
+}
+
+/* ---------- 毎コマの描画 ---------- */
+let wasEnd = false, perfN = 0, perfMs = 0, perfT = performance.now();
+function frame() {
+  requestAnimationFrame(frame);
+  const V = VSRules.V; if (!V || !chars) return;
+  const t0 = performance.now();
+  if (V.phase !== 'setup') VSRules.tick(t0);
+  if (V.phase === 'end' && !wasEnd) {
+    setPads(null);
+    setTimeout(() => showCard(`<h2>${V.players[0].score} たい ${V.players[1].score}</h2><p>${V.result[0] === 'ひきわけ' ? 'ひきわけ！' : (V.result[0] === 'かち！' ? '1P（した）の かち！' : '2P（うえ）の かち！')}</p>
+      <button class="go" id="again">もういちど</button><button class="sub" id="toSetup">ステージを かえる</button>`, { again: begin, toSetup: showSetup }), 900);
+  }
+  wasEnd = V.phase === 'end';
+  const t = V.phase === 'pause' ? V.pausedAt : t0, sec = t / 1000;
+  const k = (o, ms) => clamp01((t - o.t0) / ms);
+  const place = (obj, o, ms, hop) => {
+    const q = k(o, ms), e = ease(q);
+    const [x, z] = at(o.fx + (o.x - o.fx) * e, o.fy + (o.y - o.fy) * e, V);
+    obj.position.set(x, 0, z);
+    return (o.fx !== o.x || o.fy !== o.y) ? Math.sin(Math.PI * q) * hop : 0;
+  };
+  const turn = (ud, want) => { let d = want - ud.face; d = Math.atan2(Math.sin(d), Math.cos(d)); ud.face += d * 0.25; ud.yaw.rotation.y = ud.face; };
+
+  // できごと（おかしを とった・ぶつかった）
+  for (const ev of V.events) {
+    if (ev.type === 'get') pulse(ev.i, COLOR[ev.no], V);
+    if (ev.type === 'hit') chars.players[ev.no].userData.hitAt = t;
+  }
+  V.events.length = 0;
+
+  // プレイヤー
+  V.players.forEach((p, n) => {
+    const o = chars.players[n], ud = o.userData, inner = ud.model.userData.inner;
+    const hop = place(o, p, VS.stepMs, 0.16);
+    turn(ud, faceOf(p.dir));
+    o.position.y = 0.05 + hop + Math.sin(sec * 2.4 + n) * 0.03;
+    const q = k(p, VS.stepMs), sq = q < 1 && (p.fx !== p.x || p.fy !== p.y) ? 1 + Math.sin(Math.PI * q) * 0.08 : 1 + Math.sin(sec * 2.4 + n) * 0.02;
+    inner.scale.set(0.52 / Math.sqrt(sq), 0.52 * sq, 0.52 / Math.sqrt(sq));
+    const since = ud.hitAt != null ? (t - ud.hitAt) / 1000 : 9;
+    inner.position.x = since < 0.5 ? Math.sin(since * 40) * 0.06 * (1 - since / 0.5) : 0;
+    o.visible = !(t < p.safe && Math.floor(t / 120) % 2);
+    ud.model.userData.arms.forEach((a, i) => a.position.y = ud.model.userData.armY + Math.sin(sec * 3.6 + i * Math.PI) * 0.06);
+    if (V.phase === 'end' && V.result[n] === 'かち！') { o.position.y += Math.abs(Math.sin(sec * 6)) * 0.3; }
+    chars.rings[n].position.x = o.position.x; chars.rings[n].position.z = o.position.z;
+  });
+  // てき
+  V.enemies.forEach((e, n) => {
+    const o = chars.enemies[n], ud = o.userData;
+    const hop = place(o, e, e.ms || VS.chaserMs, 0.1);
+    if (e.dx || e.dy) turn(ud, faceOf(e.dx > 0 ? 'right' : e.dx < 0 ? 'left' : e.dy > 0 ? 'down' : 'up'));
+    o.position.y = 0.02 + hop + Math.abs(Math.sin(sec * 3 + n)) * 0.03;
+    ud.model.userData.arms[0].position.y = ud.model.userData.armY + Math.sin(sec * 5 + n) * 0.05;
+  });
+  // かぼちゃ
+  V.blocks.forEach((b, n) => place(chars.blocks[n], b, VS.stepMs, 0));
+  // おかし：出てきたら ぽんっ、とられたら ふわっと消える
+  V.candy.forEach((c, i) => {
+    let s = chars.candy.get(i);
+    if (s && (s.gone || s.c !== c)) { scene.remove(s.obj); s = null; }
+    if (!s) { s = { obj: candyObj(c.kind), c }; chars.candy.set(i, s); }
+    const [x, z] = at(i % V.w, Math.floor(i / V.w), V), q = clamp01((t - c.t0) / 300);
+    if (c.from && q < 1) {
+      const [fx, fz] = at(c.from[0], c.from[1], V);
+      s.obj.position.set(fx + (x - fx) * q, Math.sin(Math.PI * q) * 0.8, fz + (z - fz) * q);
+    } else s.obj.position.set(x, Math.sin(sec * 2 + i) * 0.04, z);
+    s.obj.scale.setScalar(V.phase === 'setup' ? 1 : ease(clamp01((t - c.t0) / 220)) || 0.001);
+    s.obj.rotation.y = isTop() ? sec * 0.8 + i : 0;
+    if (!isTop()) s.obj.userData.inner.rotation.y = Math.sin(sec * 1.3 + i) * 0.5;
+  });
+  chars.candy.forEach((s, i) => {
+    if (V.candy.has(i) && V.candy.get(i) === s.c) return;
+    if (!s.gone) s.gone = t;
+    const q = (t - s.gone) / 300;
+    if (q >= 1) { scene.remove(s.obj); chars.candy.delete(i); return; }
+    s.obj.scale.setScalar(1 + q * 0.5); s.obj.position.y = q * 0.6;
+  });
+  // わっか
+  chars.fx = chars.fx.filter(f => {
+    const q = (t0 - f.t0) / 450;
+    if (q >= 1) { scene.remove(f.obj); return false; }
+    f.obj.scale.setScalar(1 + q * 1.6); f.obj.material.opacity = 1 - q;
+    return true;
+  });
+
+  renderer.render(scene, camera);
+  drawHud(t0);
+  // なめらかさの表示
+  perfN++; perfMs += performance.now() - t0;
+  if (t0 - perfT > 500) { $('badge').textContent = `${CAMS[cfg.cam]}・${Math.round(perfN * 1000 / (t0 - perfT))}コマ/秒・1コマ ${(perfMs / perfN).toFixed(1)}ms`; perfN = 0; perfMs = 0; perfT = t0; }
+}
+
+preview();
+showSetup();
+frame();
+</script>
+</body>
+</html>
